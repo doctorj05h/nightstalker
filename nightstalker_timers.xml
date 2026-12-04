@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE MudletPackage>
+<MudletPackage version="1.001">
+	<TriggerPackage />
+	<TimerPackage>
+		<TimerGroup isActive="no" isFolder="yes" isTempTimer="no" isOffsetTimer="no">
+			<name>ships</name>
+			<script></script>
+			<command></command>
+			<packageName></packageName>
+			<time>00:00:00.000</time>
+			<Timer isActive="yes" isFolder="no" isTempTimer="no" isOffsetTimer="no">
+				<name>beacon</name>
+				<script>if sym.space.boarded then
+  if sym.space.incombat then
+  tempTimer(2.2,function() send('ship scan '..target, false) end)
+  end
+  sendAll("ship details damage", "ship beacon", false)
+  sym.shiprepair()
+end</script>
+				<command></command>
+				<packageName></packageName>
+				<time>00:00:04.500</time>
+			</Timer>
+		</TimerGroup>
+		<TimerGroup isActive="yes" isFolder="yes" isTempTimer="no" isOffsetTimer="no">
+			<name>static degeneration</name>
+			<script></script>
+			<command></command>
+			<packageName></packageName>
+			<time>00:00:00.000</time>
+			<Timer isActive="no" isFolder="no" isTempTimer="no" isOffsetTimer="no">
+				<name>static</name>
+				<script>if sym.pvp.currentstatic ~= nil and sym.pvp.currentstatic &gt; 0 then
+sym.pvp.currentstatic = sym.pvp.currentstatic - (sym.pvp.currentstatic * .15)
+else
+disableTimer("static")
+end</script>
+				<command></command>
+				<packageName></packageName>
+				<time>00:00:10.000</time>
+			</Timer>
+		</TimerGroup>
+		<TimerGroup isActive="yes" isFolder="yes" isTempTimer="no" isOffsetTimer="no">
+			<name>freeze stack loss</name>
+			<script></script>
+			<command></command>
+			<packageName></packageName>
+			<time>00:00:00.000</time>
+			<Timer isActive="no" isFolder="no" isTempTimer="no" isOffsetTimer="no">
+				<name>frozen</name>
+				<script>if sym.pvp.flags.freezestacks &gt;= 0 then
+sym.pvp.flags.freezestacks = sym.pvp.flags.freezestacks - 1
+cecho('\n\n&lt;cyan&gt; Current Freeze Stacks\: ' ..sym.pvp.flags.freezestacks..'\n')
+else
+disableTimer("frozen")
+end</script>
+				<command></command>
+				<packageName></packageName>
+				<time>00:00:08.000</time>
+			</Timer>
+		</TimerGroup>
+		<TimerGroup isActive="yes" isFolder="yes" isTempTimer="no" isOffsetTimer="no">
+			<name>blazing stack loss</name>
+			<script></script>
+			<command></command>
+			<packageName></packageName>
+			<time>00:00:00.000</time>
+			<Timer isActive="no" isFolder="no" isTempTimer="no" isOffsetTimer="no">
+				<name>ww blazing</name>
+				<script>if sym.pvp.flags.blazingstacks ~= nil then
+if sym.pvp.flags.blazingstacks &gt; 0 then
+sym.pvp.flags.blazingstacks = sym.pvp.flags.blazingstacks - 1
+cecho('\n&lt;red&gt; Currently Blazing\: ' ..sym.pvp.flags.blazingstacks..'\n ')
+end
+else
+disableTimer('ww blazing')
+end</script>
+				<command></command>
+				<packageName></packageName>
+				<time>00:00:05.000</time>
+			</Timer>
+			<Timer isActive="no" isFolder="no" isTempTimer="no" isOffsetTimer="no">
+				<name>blazing</name>
+				<script>if sym.pvp.flags.blazingstacks ~= nil then
+if sym.pvp.flags.blazingstacks &gt; 0 then
+sym.pvp.flags.blazingstacks = sym.pvp.flags.blazingstacks - 1
+cecho('\n&lt;red&gt; Currently Blazing\: ' ..sym.pvp.flags.blazingstacks..'\n ')
+end
+else
+disableTimer('blazing')
+end</script>
+				<command></command>
+				<packageName></packageName>
+				<time>00:00:09.000</time>
+			</Timer>
+			<Timer isActive="no" isFolder="no" isTempTimer="no" isOffsetTimer="no">
+				<name>burns loss</name>
+				<script>if sym.pvp.flags.burns &gt; 0 then
+sym.pvp.flags.burns = sym.pvp.flags.burns - 1
+cecho('\n&lt;red&gt; Currently Blazing\: ' ..sym.pvp.flags.blazingstacks..' Burns: '..sym.pvp.flags.burns)
+else
+disableTimer("burns loss")
+end</script>
+				<command></command>
+				<packageName></packageName>
+				<time>00:00:35.000</time>
+			</Timer>
+		</TimerGroup>
+		<TimerGroup isActive="yes" isFolder="yes" isTempTimer="no" isOffsetTimer="no">
+			<name>SPT</name>
+			<script></script>
+			<command></command>
+			<packageName></packageName>
+			<time>00:00:00.000</time>
+			<Timer isActive="yes" isFolder="no" isTempTimer="no" isOffsetTimer="no">
+				<name>pullNames</name>
+				<script>spt_apiCheck()</script>
+				<command></command>
+				<packageName></packageName>
+				<time>00:05:00.000</time>
+			</Timer>
+		</TimerGroup>
+		<TimerGroup isActive="yes" isFolder="yes" isTempTimer="no" isOffsetTimer="no">
+			<name>crew status tracking</name>
+			<script></script>
+			<command></command>
+			<packageName></packageName>
+			<time>00:00:10.000</time>
+			<Timer isActive="no" isFolder="no" isTempTimer="no" isOffsetTimer="no">
+				<name>crew timer</name>
+				<script>if gmcp.Char.Vitals.bal == '0' then
+clearWindow('Crew')
+send('crew status', false)
+end</script>
+				<command></command>
+				<packageName></packageName>
+				<time>00:00:05.000</time>
+			</Timer>
+		</TimerGroup>
+	</TimerPackage>
+	<AliasPackage />
+	<ActionPackage />
+	<ScriptPackage />
+	<KeyPackage />
+	<HelpPackage>
+		<helpURL></helpURL>
+	</HelpPackage>
+</MudletPackage>

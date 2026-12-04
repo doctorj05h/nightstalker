@@ -1,1 +1,0 @@
-setTriggerStayOpen('Capture_Starchart', 0)

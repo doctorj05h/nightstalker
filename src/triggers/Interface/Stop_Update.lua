@@ -1,1 +1,0 @@
-setTriggerStayOpen("Capture_Map_Hacking", 0)

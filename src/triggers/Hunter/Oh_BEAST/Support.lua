@@ -1,1 +1,0 @@
-sym.hunter.flags.support = true

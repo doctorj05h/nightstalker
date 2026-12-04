@@ -1,1 +1,0 @@
-sym.hunter.flags.stimjected = true

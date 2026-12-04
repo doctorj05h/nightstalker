@@ -1,0 +1,4906 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE MudletPackage>
+<MudletPackage version="1.001">
+	<TriggerPackage />
+	<TimerPackage />
+	<AliasPackage />
+	<ActionPackage />
+	<ScriptPackage>
+		<Script isActive="yes" isFolder="no">
+			<name>namespace</name>
+			<packageName></packageName>
+			<script>sym = sym or {}
+sym.pvp = sym.pvp or {}
+sym.pvp.flags = sym.pvp.flags or {}</script>
+			<eventHandlerList />
+		</Script>
+		<Script isActive="yes" isFolder="no">
+			<name>AdjustableTabWindow</name>
+			<packageName></packageName>
+			<script>-- Adjustable TabWindow
+-- TabWindow code by Mudlet Wiki
+-- other functions
+-- by Edru 10th October 2020
+-- https://github.com/Edru2/AdjustableTabWindow 
+-- Optimized for Mudlet
+
+Adjustable = Adjustable or {}
+Adjustable.TabWindow = Adjustable.TabWindow or Geyser.Container:new({name = "AdjustableTabWindowClass"})
+Adjustable.TabWindow.__index = Adjustable.TabWindow
+
+local tab_pos = nil
+local str_fmt = string.format
+local str_gsub = string.gsub
+local str_match = string.match
+local math_floor = math.floor
+local math_min = math.min
+local math_max = math.max
+
+local function noColorEcho(self, message, color, format)
+    message = message or self.message
+    self.message = message
+    if format then self:processFormatString(format) end
+    
+    local ft = self.formatTable
+    local fs = ft.fontSize or tostring(self.fontSize)
+    local alignment = ft.alignment
+    if alignment ~= "" then
+        alignment = str_fmt([[align="%s" ]], alignment)
+    end
+    if ft.bold then message = "&lt;b&gt;" .. message .. "&lt;/b&gt;" end
+    if ft.italics then message = "&lt;i&gt;" .. message .. "&lt;/i&gt;" end
+    if ft.underline then message = "&lt;u&gt;" .. message .. "&lt;/u&gt;" end
+    if ft.strikethrough then message = "&lt;s&gt;" .. message .. "&lt;/s&gt;" end
+    if self.font and self.font ~= "" then
+        message = str_fmt('&lt;font face ="%s"&gt;%s&lt;/font&gt;', self.font, message)
+    end
+    message = str_fmt([[&lt;div %s style=" font-size: %spt; "&gt;%s&lt;/div&gt;]], alignment, fs, message)
+    echo(self.name, message)
+end
+
+function Adjustable.TabWindow:createBaseContainers()
+    self.tabBar = self.tabBar or Geyser.Label:new({
+        name = self.name .. "tabBar", x = 0, y = 0, width = "100%", height = self.tabBarHeight,
+    }, self)
+    self.tabBar:setStyleSheet(self.tabBarStyle)
+    
+    self.header = self.header or Geyser.HBox:new({
+        name = self.name .. "header", x = 0, y = 0, width = "100%", height = "100%",
+    }, self.tabBar)
+    
+    self.overlay = self.overlay or Geyser.Label:new({
+        name = self.name .. "overlay", x = 0, y = 0, width = "100%", height = "100%",
+    }, self.tabBar)
+    self.overlay:setStyleSheet(self.overlayStyle)
+    self.overlay:setMoveCallback(function(event) self:onOverlayMove(event) end)
+    self.overlay:setOnLeave(function(event) self:onOverlayLeave(event) end)
+    self.overlay:setClickCallback(function(event) self:onOverlayClick(event) end)
+    self.overlay:hide()
+    
+    self.footerContainer = self.footerContainer or Geyser.Container:new({
+        name = self.name .. "footerContainer", x = 0, y = self.tabBarHeight, width = "100%", height = "-0",
+    }, self)
+    
+    self.footer = self.footer or Geyser.Label:new({
+        name = self.name .. "footer", x = 0, y = self.gap, width = "100%", height = "-0",
+    }, self.footerContainer)
+    self.footer:setStyleSheet(self.footerStyle)
+end
+
+local function setTabToolTip(tab)
+    local w = calcFontSize(tab.adjLabel.fontSize)
+    local txt_width = #tab.tabText * w
+    if tab.adjLabel:get_width() &lt; txt_width then
+        tab.adjLabel:setToolTip(tab.tabText)
+    else
+        tab.adjLabel:resetToolTip()
+    end
+end
+
+local function tabLockStyle(container)
+    container.Inside:resize("-" .. container.padding, "-" .. container.padding)
+    container.Inside:move(container.padding, container.padding * 2)
+end
+
+function Adjustable.TabWindow:createSingleTab(v)
+    local centerName = v .. "center"
+    self[centerName] = self[centerName] or Geyser.Label:new({
+        name = centerName, x = 0, y = 0, width = "100%", height = "100%",
+    }, self.footer)
+    self[centerName]:setStyleSheet(self.centerStyle)
+    
+    local isNew = self[v] == nil
+    local tabText = (not isNew and self[v].tabText) or v
+    
+    local tab = self[v] or Adjustable.Container:new({
+        name = self.name .. " Tab: " .. v,
+        tabname = v,
+        origin = self,
+        noLimit = true,
+        tabText = tabText,
+        padding = 0,
+        locked = true,
+        autoSave = false,
+        autoLoad = false,
+        raiseOnClick = false,
+        adjLabelstyle = self.inactiveTabStyle,
+        titleTxtColor = self.tabTxtColor,
+    }, self.header)
+    self[v] = tab
+    
+    tab.adjLabel.echo = noColorEcho
+    tab:setTitle(tabText)
+    tab:newLockStyle("tab", tabLockStyle)
+    tab.lockStyle = "tab"
+    
+    tab.unlockContainer = function()
+        Adjustable.Container.unlockContainer(tab)
+        tab.adjLabel:echo(tab.tabText, nil, "c")
+    end
+    
+    Adjustable.TabWindow.allTabs[v] = self
+    
+    if isNew then
+        tab:newCustomItem("Tabify", function()
+            local owner = Adjustable.TabWindow.allTabs[v]
+            if owner then owner:createTempWindow(owner[v]) end
+        end)
+    end
+    
+    tab.reposition = self.reposition
+    local delIndex = table.index_of(Adjustable.Container.all_windows, tab.name)
+    if delIndex then table.remove(Adjustable.Container.all_windows, delIndex) end
+    Adjustable.Container.all[tab.name] = nil
+    
+    tab.adjLabelstyle = self.inactiveTabStyle
+    tab.titleTxtColor = self.tabTxtColor
+    tab.adjLabel:setStyleSheet(self.inactiveTabStyle)
+    tab.adjLabel:echo(tab.tabText, nil, "c")
+    
+    tab.adjLabel:setClickCallback(function(event) self:onClick(v, event) end)
+    tab.adjLabel:setReleaseCallback(function(event) self:onRelease(v, event) end)
+    tab.adjLabel:setMoveCallback(function(event) self:onMove(v, event) end)
+    tab.adjLabel:setDoubleClickCallback(function(event) self:onDoubleClick(v, event) end)
+    tab.minimizeLabel:setClickCallback(function() self:onMinimizeClick(v) end)
+    tab.minimizeLabel:echo("&lt;center&gt;🗗&lt;/center&gt;")
+    tab.minLabel:setClickCallback(function() self:onMinimizeClick(v) end)
+    
+    self[centerName]:hide()
+    setTabToolTip(tab)
+end
+
+function Adjustable.TabWindow:createTabs()
+    for _, v in ipairs(self.tabs) do
+        self:createSingleTab(v)
+    end
+end
+
+function Adjustable.TabWindow:setGap(gap)
+    local gapNumber = tonumber(gap)
+    assert(type(gap) == "number", "gap expected as number, got " .. type(gap))
+    self.gap = gapNumber
+    self.footer:move(0, gapNumber)
+end
+
+function Adjustable.TabWindow:setTabHeight(tabHeight)
+    self.tabBarHeight = tabHeight
+    self.tabBar:resize("100%", tabHeight)
+    self.footerContainer:move(0, tabHeight)
+    self.footerContainer:resize("100%", "-0")
+end
+
+function Adjustable.TabWindow:setTabBarCSS(css)
+    assert(type(css) == "string", "css as string expected, got " .. type(css))
+    self.tabBarStyle = css
+    self.tabBar:setStyleSheet(self.tabBarStyle)
+end
+
+function Adjustable.TabWindow:setTabBarColor(color)
+    self.tabBarColor = color
+    self.tabBarStyle = ""
+    self.tabBar:setStyleSheet(self.tabBarStyle)
+    self.tabBar:setColor(self.tabBarColor)
+end
+
+function Adjustable.TabWindow:setActiveTabFGColor(color)
+    local found
+    local r, g, b = Geyser.Color.parse(color)
+    local rgb = str_fmt("rgb(%s, %s, %s)", r, g, b)
+    self.activeTabFGColor = color
+    self.activeTabStyle, found = str_gsub(" " .. self.activeTabStyle, "(%scolor:).-(;)", "%1" .. rgb .. "%2")
+    if found == 0 then
+        local add_css = str_match(self.activeTabStyle, "QLabel{") and ("\nQLabel{color:" .. rgb .. ";}") or ("\ncolor:" .. rgb .. ";")
+        self.activeTabStyle = self.activeTabStyle .. add_css
+    end
+    self:adjustTabStyle()
+end
+
+function Adjustable.TabWindow:setInactiveTabFGColor(color)
+    local found
+    self.inactiveTabFGColor = color
+    local r, g, b = Geyser.Color.parse(color)
+    local rgb = str_fmt("rgb(%s, %s, %s)", r, g, b)
+    
+    self.inactiveTabStyle, found = str_gsub(" " .. self.inactiveTabStyle, "(%scolor:).-(;)", "%1" .. rgb .. "%2")
+    if found == 0 then
+        if str_match(self.inactiveTabStyle, "QLabel{") then
+            self.inactiveTabStyle = self.inactiveTabStyle .. "\nQLabel{color:" .. rgb .. ";}"
+        elseif str_match(self.inactiveTabStyle, "QLabel::!hover{") then
+            self.inactiveTabStyle = str_gsub(self.inactiveTabStyle, "(QLabel::!.-)(})", "%1color:" .. rgb .. ";%2")
+        else
+            self.inactiveTabStyle = self.inactiveTabStyle .. "\ncolor:" .. rgb .. ";"
+        end
+    end
+    self:adjustTabStyle()
+end
+
+function Adjustable.TabWindow:setActiveTabBGColor(color)
+    self.activeTabBGColor = color
+    local r, g, b = Geyser.Color.parse(color)
+    local rgba = str_fmt("rgba(%s, %s, %s, 100%%)", r, g, b)
+    self.activeTabStyle = str_gsub(self.activeTabStyle, "(background%-color:.-).-(;)", "%1 " .. rgba .. "%2")
+    self:adjustTabStyle()
+end
+
+function Adjustable.TabWindow:setInactiveTabBGColor(color)
+    self.inactiveTabBGColor = color
+    local r, g, b = Geyser.Color.parse(color)
+    local rgba = str_fmt("rgba(%s, %s, %s, 100%%)", r, g, b)
+    self.inactiveTabStyle = str_gsub(self.inactiveTabStyle, "(background%-color:.-).-(;)", "%1 " .. rgba .. "%2")
+    self:adjustTabStyle()
+end
+
+function Adjustable.TabWindow:adjustTabStyle()
+    local abg_rgb = str_match(self.activeTabBGColor, "%d+.-%d+.-%d+")
+    local ibg_rgb = str_match(self.inactiveTabBGColor, "%d+.-%d+.-%d+")
+    local activeColorTag = abg_rgb and ("&lt;" .. abg_rgb .. "&gt;") or self.activeTabBGColor
+    local inactiveColorTag = ibg_rgb and ("&lt;" .. ibg_rgb .. "&gt;") or self.inactiveTabBGColor
+    
+    for _, v in ipairs(self.tabs) do
+        local tabObj = self[v]
+        if tabObj then
+            if v == self.current then
+                tabObj.adjLabelstyle = self.activeTabStyle
+                tabObj.adjLabel:setStyleSheet(self.activeTabStyle)
+                tabObj.adjLabel:setColor(activeColorTag)
+            else
+                tabObj.adjLabelstyle = self.inactiveTabStyle
+                tabObj.adjLabel:setStyleSheet(self.inactiveTabStyle)
+                tabObj.adjLabel:setColor(inactiveColorTag)
+            end
+        end
+    end
+end
+
+function Adjustable.TabWindow:setTabFont(font)
+    self.tabFont = font
+    for _, v in ipairs(self.tabs) do
+        self[v].adjLabel:setFont(font)
+    end
+end
+
+function Adjustable.TabWindow:setSingleTabFont(tabName, font)
+    if not table.contains(self.tabs, tabName) then
+        error("tabName must be an existing tab")
+    end
+    self[tabName].adjLabel:setFont(font)
+end
+
+function Adjustable.TabWindow:findPosition(tab)
+    local myWindow = Adjustable.TabWindow.currentWindow or self
+    local x, w = myWindow.get_x(), myWindow.get_width()
+    local total = w / #myWindow.tabs
+    local position = math_floor(((tab.get_x() - x) / total) + 1.5)
+    if position &lt; 1 then return 1 end
+    if position &gt; #myWindow.tabs then return #myWindow.tabs + 1 end
+    return position
+end
+
+local function checkCollision(x1, y1, w1, h1, x2, y2, w2, h2)
+    return x1 &lt; x2 + w2 and x2 &lt; x1 + w1 and y1 &lt; y2 + h2 and y2 &lt; y1 + h1
+end
+
+function Adjustable.TabWindow:checkMultiCollision(tab)
+    local x1, y1, w1, h1 = tab:get_x(), tab:get_y(), tab:get_width(), tab:get_height()
+    for k, owner in pairs(Adjustable.TabWindow.allTabs) do
+        local v = owner[k]
+        if v and v.floating and v.windowname == self.windowname and not (v.hidden or v.auto_hidden) and v ~= tab and not v.locked then
+            local x2, y2, w2, h2 = v:get_x(), v:get_y(), v:get_width(), v:get_height()
+            if checkCollision(x1, y1, w1, h1, x2, y2, w2, h2) then
+                return "floating", v
+            end
+        end
+    end
+    for _, v in pairs(Adjustable.TabWindow.all) do
+        if v.windowname == self.windowname and not (v.hidden or v.auto_hidden) then
+            local x2, y2, w2, h2 = v:get_x(), v:get_y(), v:get_width(), v:get_height()
+            if checkCollision(x1, y1, w1, h1, x2, y2, w2, h2) then
+                return "TabWindow", v
+            end
+        end
+    end
+end
+
+function Adjustable.TabWindow:onMove(tab, event)
+    local tabObj = self[tab]
+    tabObj:onMove(tabObj.adjLabel, event)
+    tabObj.adjLabel:setAlignment("c")
+    if tabObj.floating or not Adjustable.TabWindow.clicked then return end
+    local result, value = self:checkMultiCollision(tabObj)
+    local currentWin = Adjustable.TabWindow.currentWindow
+    if currentWin and currentWin ~= value and not currentWin.floating then
+        self:makeSpace(currentWin, nil, true)
+    end
+    if result == "TabWindow" then
+        Adjustable.TabWindow.currentWindow = value
+        tab_pos = value:findPosition(tabObj)
+        self:makeSpace(value, tab_pos)
+        return
+    end
+    if result == "floating" and not value.locked then
+        Adjustable.TabWindow.currentWindow = value
+        return
+    end
+    if currentWin then Adjustable.TabWindow.currentWindow = nil end
+end
+
+function Adjustable.TabWindow:createTempWindow(tab, tempName)
+    if tab and not tab.floating then return end
+    local rnd_nr = 0
+    for i = 0, #Adjustable.TabWindow.all_windows do
+        if not Adjustable.TabWindow.all["tempTabWindow" .. i] then
+            rnd_nr = i
+            break
+        end
+    end
+    local window = tab and tab.windowname ~= "main" and Geyser.windowList[tab.windowname .. "Container"].windowList[tab.windowname] or Geyser
+    local tempWindowName = tempName and ("tempWindow" .. str_match(tempName, "%d+")) or ("tempWindow" .. rnd_nr)
+    local tempTabWindowName = tempName or ("tempTabWindow" .. rnd_nr)
+    local x, y, width, height = 0, 0, 100, 100
+    if tab then x, y, width, height = tab:get_x(), tab:get_y(), tab:get_width(), tab:get_height() end
+    local tempWindowConf = table.union({
+        name = tempWindowName, titleText = "", x = x, y = y, width = width, height = height, autoSave = false, autoLoad = false,
+    }, self.tempWindowConf)
+    
+    local windowCont = Adjustable.Container:new(tempWindowConf)
+    windowCont:move(x, y)
+    windowCont:resize(width, height)
+    local delIdx = table.index_of(Adjustable.Container.all_windows, windowCont.name)
+    if delIdx then table.remove(Adjustable.Container.all_windows, delIdx) end
+    Adjustable.Container.all[windowCont.name] = nil
+    
+    local tabWindow = Adjustable.TabWindow:new({
+        name = tempTabWindowName, x = 0, y = 0, width = "100%", height = "100%",
+        tabTxtColor = self.tabTxtColor, tabPadding = self.tabPadding,
+        activeTabFGColor = self.activeTabFGColor, inactiveTabFGColor = self.inactiveTabFGColor,
+        activeTabBGColor = self.activeTabBGColor, inactiveTabBGColor = self.inactiveTabBGColor,
+        tabBarColor = self.tabBarColor, tabBarStyle = self.tabBarStyle,
+        color1 = self.color1, color2 = self.color2, tabBarHeight = self.tabBarHeight,
+        footerStyle = self.footerStyle, centerStyle = self.centerStyle,
+        inactiveTabStyle = self.inactiveTabStyle, activeTabStyle = self.activeTabStyle,
+        chosenTabStyle = self.chosenTabStyle, overlayStyle = self.overlayStyle,
+        gap = self.gap, temporary = true,
+    }, windowCont)
+    
+    tabWindow.tempStyle = self.tempStyle or self.name
+    if tab then
+        self:restoreTab(tab.tabname, tabWindow)
+        tab.tempWindow = windowCont
+        tab.tempTabWindow = tabWindow
+        tab.tempWindow:changeContainer(window)
+        tab.tempWindow:setPercent(true, true)
+    end
+    windowCont:show()
+    windowCont.tabWindow = tabWindow
+    return windowCont
+end
+
+function Adjustable.TabWindow:onOverlayMove(event)
+    Adjustable.TabWindow.currentWindow = self
+    local clicked = Adjustable.TabWindow.clickedTab
+    local tab = clicked.name
+    if clicked ~= self.header.windowList[tab] then
+        local headerX = self.header.get_x()
+        local fakeTab = { get_x = function() return event.x + headerX end }
+        tab_pos = self:findPosition(fakeTab)
+        self:makeSpace(self, tab_pos)
+    end
+end
+
+function Adjustable.TabWindow:onOverlayLeave(event)
+    Adjustable.TabWindow.currentWindow = nil
+    if not Adjustable.TabWindow.doubleClick then return end
+    local clicked = Adjustable.TabWindow.clickedTab
+    local tab = clicked.name
+    if clicked ~= self.header.windowList[tab] then self:makeSpace(nil, nil, true) end
+end
+
+local function resetOverlay()
+    local tab = Adjustable.TabWindow.clickedTab
+    if Adjustable.TabWindow.overlayTimer then
+        killTimer(Adjustable.TabWindow.overlayTimer)
+        Adjustable.TabWindow.overlayTimer = nil
+    end
+    for _, v in pairs(Adjustable.TabWindow.all) do
+        v.overlay:setStyleSheet("background-color: rgba(0,0,0,0%);")
+        v.overlay:hide()
+    end
+    if Adjustable.TabWindow.currentWindow then
+        Adjustable.TabWindow.currentWindow:makeSpace(nil, nil, true)
+    end
+    Adjustable.TabWindow.doubleClick = nil
+    tab_pos = nil
+    if tab then tab.adjLabel:setStyleSheet(tab.adjLabelstyle) end
+    if Adjustable.TabWindow.MouseEventID then
+        killAnonymousEventHandler(Adjustable.TabWindow.MouseEventID)
+        Adjustable.TabWindow.MouseEventID = nil
+    end
+end
+
+function Adjustable.TabWindow:onOverlayClick(event)
+    Adjustable.TabWindow.doubleClick = nil
+    local tab = Adjustable.TabWindow.clickedTab
+    local container = Adjustable.TabWindow.allTabs[tab.tabname] or self
+    tab.adjLabel:setStyleSheet(container.activeTabStyle)
+    if container[tab.tabname].floating then
+        container:restoreTab(tab.tabname, self)
+        self:addTab(tab.tabname, tab_pos)
+    else
+        container:onRelease(tab.tabname, event)
+    end
+    resetOverlay()
+end
+
+function Adjustable.TabWindow:onMinimizeClick(tab)
+    local result, value = self:checkMultiCollision(self[tab])
+    if result == "floating" then value = nil end
+    self:restoreTab(tab, value)
+end
+
+function Adjustable.TabWindow:activateTab(tab)
+    self:deactivateTab()
+    tab = self[tab] and tab or self.tabs[1]
+    self.current = tab
+    if self.current then
+        self[tab].adjLabelstyle = self.activeTabStyle
+        self[tab].adjLabel:setStyleSheet(self.activeTabStyle)
+        self[self.current .. "center"]:show()
+    end
+    self:raiseAll()
+end
+
+function Adjustable.TabWindow:deactivateTab()
+    if self.current and self[self.current] then
+        self[self.current].adjLabelstyle = self.inactiveTabStyle
+        self[self.current].adjLabel:setStyleSheet(self.inactiveTabStyle)
+        self[self.current .. "center"]:hide()
+    end
+end
+
+function Adjustable.TabWindow:onClick(tab, event)
+    if Adjustable.TabWindow.doubleClick then return end
+    Adjustable.TabWindow.currentWindow = self
+    Adjustable.TabWindow.clicked = true
+    local tabObj = self[tab]
+    Adjustable.TabWindow.clickedTab = tabObj
+    if event.button == "LeftButton" and not tabObj.floating then
+        tabObj:resize(tabObj.get_width(), tabObj.get_height())
+        tabObj.container = Geyser
+        tabObj.minimized = true
+        tabObj:unlockContainer()
+        tabObj:onClick(tabObj.adjLabel, event)
+        tabObj.exitLabel:hide()
+        tabObj.minimizeLabel:hide()
+        Adjustable.TabWindow.clicked = true
+        Adjustable.TabWindow.clickedTab = tabObj
+        tabObj.adjLabel:echo(tabObj.tabText, nil, "c")
+    end
+    if tabObj.floating then tabObj:onClick(tabObj.adjLabel, event) end
+    if not tabObj.floating then
+        self:activateTab(tab)
+        tabObj.adjLabel:raise(false)
+    end
+end
+
+function Adjustable.TabWindow:onDoubleClick(tab, event)
+    Adjustable.TabWindow.currentWindow = self
+    Adjustable.TabWindow.doubleClick = true
+    Adjustable.TabWindow.clickedTab = self[tab]
+    self[tab].adjLabel:setStyleSheet(self.chosenTabStyle)
+    for _, v in pairs(Adjustable.TabWindow.all) do
+        v.overlay:show()
+        v.overlay:raise()
+        v.overlay:setStyleSheet(v.overlayStyle)
+    end
+    Adjustable.TabWindow.overlayTimer = Adjustable.TabWindow.overlayTimer or tempTimer(10, function() resetOverlay() end)
+    Adjustable.TabWindow.MouseEventID = Adjustable.TabWindow.MouseEventID or registerAnonymousEventHandler("sysWindowMousePressEvent", "Adjustable.TabWindow.onMouseClick", true)
+end
+
+function Adjustable.TabWindow.onMouseClick(event, button, x, y, windowname)
+    local newContainer = windowname ~= "main" and Geyser.windowList[windowname .. "Container"].windowList[windowname] or Geyser
+    local tab = Adjustable.TabWindow.clickedTab
+    local container = Adjustable.TabWindow.allTabs[tab.tabname]
+    container:transformTabContainer(tab.tabname)
+    local width = math_min(newContainer.get_width(), tab:get_width())
+    local height = math_min(newContainer.get_height(), tab:get_height())
+    tab:changeContainer(newContainer)
+    tab:raiseAll()
+    tab:move(math_min(newContainer.get_width() - width, math_max(0, x - width / 2)), math_min(newContainer.get_height() - height, math_max(0, y)))
+    tab:resize(width, height)
+    tab:setPercent(true, true)
+    if Adjustable.TabWindow.MouseEventID then
+        killAnonymousEventHandler(Adjustable.TabWindow.MouseEventID)
+        Adjustable.TabWindow.MouseEventID = nil
+    end
+    resetOverlay()
+end
+
+function Adjustable.TabWindow:transformTabContainer(tab)
+    local myWindow = Adjustable.TabWindow.allTabs[tab] or self
+    local container = self[tab]
+    local center = self[tab .. "center"]
+    if container.windowname == "main" then
+        Geyser:add(container)
+    else
+        Geyser.windowList[container.windowname .. "Container"].windowList[container.windowname]:add(container)
+    end
+    container:unlockContainer()
+    container:resize(self.get_width(), self.get_height())
+    container:add(center)
+    myWindow:removeTab(tab)
+    myWindow:createTabs()
+    container:setPadding(self.tabPadding)
+    container:show()
+    container:raiseAll()
+    myWindow[tab].floating = true
+    container.raiseOnClick = true
+    container.adjLabel:echo(self[tab].tabText, nil, "c")
+    container.adjLabel:resetToolTip()
+    container.minimized = false
+    container:setPercent(true, true)
+    myWindow:activateTab(tab)
+    if #myWindow.tabs &gt; 0 then
+        myWindow:activateTab(myWindow.tabs[1])
+    else
+        myWindow.current = nil
+    end
+    local found
+    container.adjLabelstyle, found = str_gsub(self.activeTabStyle, "(qproperty%-alignment%:.-).-(;)", "%1 'AlignTop' %2")
+    if found == 0 then
+        container.adjLabelstyle = container.adjLabelstyle .. "\nqproperty-alignment: 'AlignTop' ;\n"
+    end
+    container.adjLabel:setStyleSheet(container.adjLabelstyle)
+    center:show()
+end
+
+function Adjustable.TabWindow:restoreTab(tab, myWindow)
+    myWindow = myWindow or self
+    local container = self[tab]
+    container.container:remove(container)
+    container:remove(self[tab .. "center"])
+    container:setPadding(0)
+    container:lockContainer()
+    container:detach()
+    container:disconnect()
+    container.adjLabel:echo(self[tab].tabText, nil, "c")
+    self:changeTabContainer(tab, myWindow)
+    self[tab].floating = false
+    container.raiseOnClick = false
+    tempTimer(0, function() myWindow:activateTab(tab) end)
+end
+
+function Adjustable.TabWindow:makeSpace(myWindow, position, resetSpace)
+    myWindow = myWindow or self
+    local header = myWindow.header
+    local headerWindows = header.windows
+    local headerWindowList = header.windowList
+    position = position or #headerWindows
+    if position &lt; 1 then position = 1 end
+    local current_Tab = Adjustable.TabWindow.clickedTab or {}
+    local total_count = #headerWindows + 1
+    if resetSpace then
+        position = -1
+        total_count = total_count - 1
+    end
+    if myWindow == self and current_Tab.name and not Adjustable.TabWindow.doubleClick then
+        total_count = total_count - 1
+    end
+    if total_count &lt; 1 then total_count = 1 end
+    local new_width = myWindow.get_width() / total_count
+    local new_x = 0
+    local counter = 1
+    for _, v in ipairs(headerWindows) do
+        if v ~= current_Tab.name then
+            if counter == position then new_x = new_x + new_width end
+            local win = headerWindowList[v]
+            win:resize(new_width)
+            win:move(new_x)
+            new_x = new_x + new_width
+            counter = counter + 1
+        end
+    end
+end
+
+function Adjustable.TabWindow:changeTabContainer(tab, myWindow, position)
+    local isFloating = self[tab].floating
+    if self ~= myWindow or isFloating then
+        myWindow[tab] = self[tab]
+        myWindow[tab .. "center"] = self[tab .. "center"]
+        self[tab].container = not isFloating and self.header or Geyser
+        self[tab .. "center"]:changeContainer(myWindow.footer)
+        self[tab]:changeContainer(myWindow.header)
+        if not isFloating then
+            self:removeTab(tab)
+            self:createTabs()
+        end
+        myWindow:createSingleTab(tab)
+        myWindow[tab]:show()
+        if not (myWindow.hidden or myWindow.auto_hidden) then myWindow:show() end
+    end
+    myWindow:addTab(tab, position)
+    if self.current then self[self.current]:show() end
+    if #self.tabs &gt; 0 then
+        if not isFloating then self:activateTab(self.tabs[1]) end
+    else
+        self.current = nil
+    end
+    myWindow:activateTab(tab)
+end
+
+function Adjustable.TabWindow:onRelease(tab, event, position)
+    if Adjustable.TabWindow.doubleClick then return end
+    local myWindow = Adjustable.TabWindow.currentWindow or self
+    local tabObj = self[tab]
+    local floating = tabObj.floating
+    if event.button == "LeftButton" and Adjustable.TabWindow.currentWindow and myWindow.type == "adjustabletabwindow" and not floating then
+        tabObj:lockContainer()
+        tabObj.container = self.header
+        tabObj:onRelease(tabObj.adjLabel, event)
+        tabObj.adjLabel:echo(tabObj.tabText, nil, "c")
+        tab_pos = tab_pos or myWindow:findPosition(tabObj)
+        if myWindow ~= self then self:changeTabContainer(tab, myWindow) end
+        myWindow:addTab(tab, tab_pos)
+        myWindow:raiseAll()
+    end
+    if event.button == "LeftButton" and myWindow.type == "adjustablecontainer" then
+        local tabname = myWindow.tabname
+        local tabwindow = Adjustable.TabWindow.allTabs[tabname]
+        local tempWindow = tabwindow:createTempWindow(tabwindow[tabname])
+        self:changeTabContainer(tab, tempWindow.tabWindow)
+        tempTimer(0, function() tempWindow.tabWindow:activateTab(tab) end)
+        tempWindow:raiseAll()
+        tabObj:onRelease(tabObj.adjLabel, event)
+        Adjustable.TabWindow.currentWindow = tempWindow.tabWindow
+    end
+    if event.button == "LeftButton" and not Adjustable.TabWindow.currentWindow and not floating then
+        self:transformTabContainer(tab)
+        tabObj:onRelease(tabObj.adjLabel, event)
+    end
+    if floating then tabObj:onRelease(tabObj.adjLabel, event) end
+    Adjustable.TabWindow.clicked = false
+    Adjustable.TabWindow.currentWindow = nil
+    if not Adjustable.TabWindow.doubleClick then Adjustable.TabWindow.clickedTab = nil end
+    tab_pos = nil
+end
+
+function Adjustable.TabWindow:setTabText(which, text)
+    assert(type(which) == "string" or type(which) == "number", "setTabText: bad argument #1 type")
+    assert(type(text) == "string", "setTabText: bad argument #2 type")
+    if not (type(which) == "number" and which &lt;= #self.tabs) then
+        which = table.index_of(self.tabs, which)
+    end
+    if which then
+        local tabObj = self[self.tabs[which]]
+        tabObj.tabText = text
+        tabObj:setTitle(text)
+        tabObj.adjLabel:echo(text, nil, "c")
+        setTabToolTip(tabObj)
+        return true
+    end
+    return nil, "setTabText: Couldn't find tab to set a new text"
+end
+
+function Adjustable.TabWindow:removeTab(which)
+    assert(type(which) == "string" or type(which) == "number", "removeTab: bad argument #1 type")
+    local index = (type(which) == "number" and which &lt;= #self.tabs) and which or table.index_of(self.tabs, which)
+    if index then
+        local tabname = self.tabs[index]
+        local tabObj = self[tabname]
+        tabObj:hide()
+        self.header:remove(tabObj)
+        self.header:organize()
+        table.remove(self.tabs, index)
+        self:activateTab(self.tabs[1])
+        if self.temporary then
+            if table.is_empty(self.tabs) then
+                tabObj.tempWindow:changeContainer("main")
+                Adjustable.TabWindow.all[self.name] = nil
+                local winIdx = table.index_of(Adjustable.TabWindow.all_windows, self)
+                if winIdx then table.remove(Adjustable.TabWindow.all_windows, winIdx) end
+                tabObj.tempWindow:detach()
+                tabObj.tempWindow:disconnect()
+                tabObj.tempWindow:hide()
+                for k, v in pairs(Adjustable.TabWindow.allTabs) do
+                    if v.name == self.name then
+                        local styleOrigin = Adjustable.TabWindow.all[self.tempStyle]
+                        Adjustable.TabWindow.allTabs[k] = styleOrigin
+                        styleOrigin[k] = styleOrigin[k] or self[k]
+                        styleOrigin[k .. "center"] = styleOrigin[k .. "center"] or self[k .. "center"]
+                        styleOrigin[k].minimizeLabel:setClickCallback(function() styleOrigin[k]:onMinimizeClick(k) end)
+                        styleOrigin[k].minLabel:setClickCallback(function() styleOrigin[k]:onMinimizeClick(k) end)
+                    end
+                end
+            end
+            tabObj.tempWindow = nil
+            tabObj.tempTabWindow = nil
+        end
+        return true
+    end
+    return nil, "removeTab: Couldn't find tab to remove"
+end
+
+function Adjustable.TabWindow:addTab(name, pos)
+    assert(type(name) == "string", "addTab: bad argument #1 type")
+    pos = pos or #self.tabs
+    pos = pos &gt; #self.tabs and #self.tabs or pos
+    assert(type(pos) == "number", "addTab: bad argument #2 type")
+    local index = table.index_of(self.tabs, name)
+    if pos &lt; 1 and #self.tabs ~= 0 then return nil, "addTab: not a valid position" end
+    pos = index and pos &gt; #self.tabs and #self.tabs or (not index and pos == #self.tabs and pos + 1 or pos)
+    if index == pos then
+        self.header:organize()
+        return true
+    end
+    if index then
+        table.remove(self.tabs, index)
+        table.remove(self.header.windows, index)
+    end
+    table.insert(self.tabs, pos, name)
+    if not index then self:createSingleTab(name) end
+    self[name .. "center"]:changeContainer(self.footer)
+    self[name]:changeContainer(self.header)
+    local headername = self[name].name
+    local headerIndex = table.index_of(self.header.windows, headername)
+    if headerIndex then table.remove(self.header.windows, headerIndex) end
+    table.insert(self.header.windows, pos, headername)
+    self.header.windowList[headername] = self[name]
+    self[name]:show()
+    self.header:organize()
+    self:activateTab(name)
+    if self.temporary then
+        self[name].tempWindow = self.container.container
+        self[name].tempTabWindow = self
+    end
+    setTabToolTip(self[name])
+    return true
+end
+
+function Adjustable.TabWindow:addToTabWindow(container)
+    local name = container.name
+    self:addTab(name)
+    container:detach()
+    container:disconnect()
+    container:changeContainer(self[name .. "center"])
+    container:resize("100%", "100%")
+    container:move(0, 0)
+    self[name].tabified = true
+    if container.type == "adjustablecontainer" then
+        container:lockContainer("full")
+        if container.autoSave then container:disableAutoSave() end
+        self:setTabText(name, str_gsub(container.titleText, "&amp;nbsp;", ""))
+        self:createSingleTab(name)
+    end
+end
+
+function Adjustable.TabWindow:tabify(container)
+    local x, y, width, height = container:get_x(), container:get_y(), container:get_width(), container:get_height()
+    local parent = container.container
+    self:addToTabWindow(container)
+    self:transformTabContainer(container.name)
+    self[container.name]:move(x, y)
+    self[container.name]:resize(width, height)
+    self[container.name]:changeContainer(parent)
+    self:createTempWindow(self[container.name])
+end
+
+function Adjustable.TabWindow:addTabifyMenu(adjcontainer)
+    if adjcontainer.type ~= "adjustablecontainer" then return "not an adjustable container" end
+    adjcontainer:newCustomItem("Tabify", function() self:tabify(adjcontainer) end)
+end
+
+function Adjustable.TabWindow:save(slot, dir)
+    if type(self) ~= "table" then dir, slot = slot, self end
+    dir = dir or self.defaultDir
+    slot = slot or ""
+    local saveDir = str_fmt("%s%s%s.lua", dir, "TabWindowTabs", slot)
+    local mytable = {}
+    for k, v in pairs(Adjustable.TabWindow.all) do
+        mytable[k] = { tabs = v.tabs, current = v.current, temporary = v.temporary }
+    end
+    for k, v in pairs(Adjustable.TabWindow.allTabs) do
+        local tabObj = v[k]
+        if tabObj.floating then
+            tabObj:save(slot, dir)
+            mytable[v.name].floatingTabs = mytable[v.name].floatingTabs or {}
+            mytable[v.name].floatingTabs[k] = tabObj.windowname ~= "main" and tabObj.windowname or "main"
+        end
+        if tabObj.tempWindow then
+            tabObj.tempWindow:save(slot, dir)
+            mytable[v.name].windowname = tabObj.tempWindow.windowname
+            mytable[v.name].tempStyle = tabObj.tempTabWindow.tempStyle
+        end
+        if tabObj.tabified then
+            mytable.tabifiedContainers = mytable.tabifiedContainers or {}
+            mytable.tabifiedContainers[#mytable.tabifiedContainers + 1] = k
+        end
+    end
+    if not io.exists(dir) then lfs.mkdir(dir) end
+    table.save(saveDir, mytable)
+end
+
+function Adjustable.TabWindow:load(slot, dir)
+    if type(self) ~= "table" then dir, slot = slot, self end
+    dir = dir or self.defaultDir
+    local loadDir = str_fmt("%s%s%s.lua", dir, "TabWindowTabs", slot or "")
+    local mytable = {}
+    if io.exists(loadDir) then
+        table.load(loadDir, mytable)
+    else
+        return "No saved settings found at: " .. loadDir
+    end
+    
+    local function findWindow(cont, name)
+        cont = cont or Geyser
+        for _, v in pairs(cont.windowList) do
+            if name == v.name then return v end
+            local found = findWindow(v, name)
+            if found then return found end
+        end
+    end
+    
+    if mytable.tabifiedContainers then
+        for _, v in ipairs(mytable.tabifiedContainers) do
+            local container = findWindow(nil, v)
+            if container and not Adjustable.TabWindow.allTabs[v] then
+                Adjustable.TabWindow.all[Adjustable.TabWindow.all_windows[1]]:addToTabWindow(container)
+            end
+        end
+        mytable.tabifiedContainers = nil
+    end
+    
+    for k, v in pairs(mytable) do
+        if v.temporary then
+            if not Adjustable.TabWindow.all[k] then
+                Adjustable.TabWindow.all[v.tempStyle]:createTempWindow(nil, k)
+            end
+            local tempParent = Adjustable.TabWindow.all[k].container.container
+            tempParent:load(slot, dir)
+            if v.windowname ~= "main" then
+                tempParent:changeContainer(Geyser.windowList[v.windowname .. "Container"].windowList[v.windowname])
+            end
+        end
+    end
+    
+    for k, v in pairs(mytable) do
+        local myWindow = Adjustable.TabWindow.all[k]
+        for k1, v1 in ipairs(v.tabs) do
+            local myTabWindow = Adjustable.TabWindow.allTabs[v1]
+            if myTabWindow then
+                local myTab = myTabWindow[v1]
+                if myTab.floating then myTabWindow:restoreTab(v1) end
+                if not myWindow.header.windowList[v1] then myTabWindow:changeTabContainer(v1, myWindow) end
+                myWindow:addTab(v1, k1)
+            end
+        end
+        if myWindow then
+            myWindow:deactivateTab()
+            myWindow.current = v.current
+            tempTimer(0, function() myWindow:activateTab(v.current) end)
+            myWindow:raiseAll()
+        end
+        if v.floatingTabs then
+            for k1, v1 in pairs(v.floatingTabs) do
+                local myTabWindow = Adjustable.TabWindow.allTabs[k1]
+                local styleTabWindow = Adjustable.TabWindow.all[k]
+                if myTabWindow and styleTabWindow then
+                    local myTab = myTabWindow[k1]
+                    if myTabWindow ~= styleTabWindow then
+                        myTabWindow:changeTabContainer(k1, styleTabWindow)
+                        myTabWindow = styleTabWindow
+                    end
+                    myTabWindow:transformTabContainer(k1)
+                    if v1 ~= "main" then
+                        myTab:changeContainer(Geyser.windowList[v1 .. "Container"].windowList[v1])
+                    end
+                    myTab:load(slot, dir)
+                end
+            end
+        end
+    end
+end
+
+function Adjustable.TabWindow:transferEMCO(emco)
+    local EMCO = EMCO or require("MDK-1.EMCO")
+    emco:hide()
+    local emco_tabs, emco_tabwindows, emco_windows = emco.tabs, emco.consoles, emco.mc
+    
+    local myXEcho = function(s, tabName, message, xtype, excludeAll)
+        s.currentTab = self.current
+        if s.blink and tabName ~= s.currentTab and not (s.allTabName == s.currentTab and not s.blinkFromAll) then
+            s.tabsToBlink[tabName] = true
+        end
+        EMCO.xEcho(s, tabName, message, xtype, excludeAll)
+    end
+    
+    local myFlash = function(s)
+        Geyser.Container.flash(s)
+        raiseWindow(s.name .. "_dimensions_flash")
+    end
+    
+    local myDoBlink = function(s)
+        s.currentTab = self.current
+        if s.blink then
+            if s.allTab and not s.blinkFromAll and (s.currentTab == s.allTabName or self[s.allTabName .. "center"].hidden == false) then
+                s.tabsToBlink = {}
+            elseif s.tabsToBlink[s.currentTab] then
+                s.tabsToBlink[s.currentTab] = nil
+            end
+        end
+        for tab in pairs(s.tabsToBlink) do
+            if not self[tab].floating and self[tab .. "center"].hidden then
+                s.tabs[tab]:flash()
+            else
+                s.tabsToBlink[tab] = nil
+            end
+        end
+    end
+    
+    local function transferTab(tabwindow)
+        emco_windows[tabwindow]:show()
+        emco_windows[tabwindow]:changeContainer(self[tabwindow .. "center"])
+        emco_tabs[tabwindow]:changeContainer(self[tabwindow])
+        emco_tabs[tabwindow]:move(0, 0)
+        emco_tabs[tabwindow]:resize("100%", "100%")
+        emco_tabs[tabwindow]:hide()
+        emco_tabs[tabwindow].flash = myFlash
+        if emco_tabs[tabwindow].font then self[tabwindow].adjLabel:setFont(emco_tabs[tabwindow].font) end
+    end
+    
+    self.tabs = table.n_union(self.tabs, emco_tabwindows)
+    self:createTabs()
+    for _, v in ipairs(emco_tabwindows) do transferTab(v) end
+    self:activateTab(emco.currentTab)
+    emco.reset = function() end
+    emco.removeTab = function(s, tabName)
+        EMCO.removeTab(s, tabName)
+        if self[tabName].floating then self:restoreTab(tabName) end
+        Adjustable.TabWindow.allTabs[tabName]:removeTab(tabName)
+    end
+    emco.addTab = function(s, tabName, position)
+        EMCO.addTab(s, tabName)
+        self:addTab(tabName, position)
+        transferTab(tabName)
+        self:activateTab(tabName)
+    end
+    emco.xEcho = myXEcho
+    emco.doBlink = myDoBlink
+    emco.setGap = function(s, gap) EMCO.setGap(s, gap) self:setGap(math_max(2, gap) - 2) end
+    emco.setTabHeight = function(s, height) EMCO.setTabHeight(s, height) self:setTabHeight(height + 2) end
+    emco.setTabBoxColor = function(s, color) self:setTabBarColor(color) end
+    emco.setTabBoxCSS = function(s, css) EMCO.setTabBoxCSS(s, css) self:setTabBarCSS(css) end
+    emco.setActiveTabBGColor = function(s, color) EMCO.setActiveTabBGColor(s, color) self:setActiveTabBGColor(color) end
+    emco.setInactiveTabBGColor = function(s, color) EMCO.setInactiveTabBGColor(s, color) self:setInactiveTabBGColor(color) end
+    emco.setActiveTabFGColor = function(s, color) EMCO.setActiveTabFGColor(s, color) self:setActiveTabFGColor(color) end
+    emco.setInactiveTabFGColor = function(s, color) EMCO.setInactiveTabFGColor(s, color) self:setInactiveTabFGColor(color) end
+    emco.setSingleTabFont = function(s, tab, font) EMCO.setSingleTabFont(s, tab, font) self:setSingleTabFont(tab, font) end
+    emco.setTabFont = function(s, font) EMCO.setTabFont(s, font) self:setTabFont(font) end
+    emco.save = function(s, slot, dir) EMCO.save(s) self:save(slot, dir) end
+    emco.load = function(s, slot, dir) EMCO.load(s) self:load(slot, dir) end
+end
+
+function Adjustable.TabWindow.convertEMCO(emco)
+    if emco.myTabWindow then return end
+    emco.myTabWindow = Adjustable.TabWindow:new({
+        name = emco.name .. "TabWindow", x = emco.x, y = emco.y, width = emco.width, height = emco.height,
+        centerStyle = "background-color: rgba(0,0,0,0);", footerStyle = "background-color: rgba(0,0,0,0);",
+        activeTabStyle = emco.activeTabCSS, inactiveTabStyle = emco.inactiveTabCSS,
+        tabBarHeight = emco.tabHeight + 2, gap = emco.gap - 2,
+    }, emco.container)
+    emco.myTabWindow:setActiveTabFGColor(emco.activeTabFGColor)
+    emco.myTabWindow:setInactiveTabFGColor(emco.inactiveTabFGColor)
+    emco.myTabWindow:setActiveTabBGColor(emco.activeTabBGColor)
+    emco.myTabWindow:setInactiveTabBGColor(emco.inactiveTabBGColor)
+    emco.myTabWindow:transferEMCO(emco)
+    emco.hide = function() Geyser.Container.hide(emco.myTabWindow) end
+    emco.show = function() Geyser.Container.show(emco.myTabWindow) end
+    emco:show()
+end
+
+Adjustable.TabWindow.parent = Geyser.Container
+Adjustable.TabWindow.all = Adjustable.TabWindow.all or {}
+Adjustable.TabWindow.all_windows = Adjustable.TabWindow.all_windows or {}
+Adjustable.TabWindow.allTabs = Adjustable.TabWindow.allTabs or {}
+
+function Adjustable.TabWindow:new(cons, container)
+    Geyser.HBox.organize = Geyser.HBox.organize or Geyser.HBox.reposition
+    local me = self.parent:new(cons, container)
+    cons = cons or {}
+    setmetatable(me, self)
+    me.type = "adjustabletabwindow"
+    me.defaultDir = me.defaultDir or (getMudletHomeDir() .. "/AdjustableTabWindow/")
+    me.tabs = me.tabs or {}
+    me.tabTxtColor = me.tabTxtColor or "white"
+    me.tabPadding = me.tabPadding or 12
+    me.color1 = me.color1 or "rgb(0,0,100)"
+    me.color2 = me.color2 or "rgb(0,0,70)"
+    me.activeTabBGColor = me.activeTabBGColor or me.color1
+    me.inactiveTabBGColor = me.inactiveTabBGColor or me.color2
+    me.tabBarHeight = me.tabBarHeight or "35"
+    me.gap = me.gap or 0
+    me.footerStyle = me.footerStyle or [[
+    background-color: ]] .. me.color1 .. [[;
+    border-bottom-left-radius: 10px;
+    border-bottom-right-radius: 10px;
+    ]]
+    me.centerStyle = me.centerStyle or [[
+    background-color: ]] .. me.color2 .. [[;
+    border-radius: 10px;
+    margin: 5px;
+    ]]
+    me.inactiveTabStyle = me.inactiveTabStyle or [[QLabel::hover{
+        background-color: ]] .. me.activeTabBGColor .. [[;
+        color: ]] .. me.tabTxtColor .. [[;
+        border-top-left-radius: 10px;
+        border-top-right-radius: 10px;
+        margin-right: 1px;
+        margin-left: 1px;
+        qproperty-alignment: 'AlignVCenter';
+    }
+    QLabel::!hover{
+        background-color: ]] .. me.inactiveTabBGColor .. [[;
+        color: ]] .. me.tabTxtColor .. [[;
+        border-top-left-radius: 10px;
+        border-top-right-radius: 10px;
+        margin-right: 1px;
+        margin-left: 1px;
+        qproperty-alignment: 'AlignVCenter';
+    }
+    ]]
+    me.activeTabStyle = me.activeTabStyle or [[
+    background-color: ]] .. me.activeTabBGColor .. [[;
+    color: ]] .. me.tabTxtColor .. [[;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    margin-right: 1px;
+    margin-left: 1px;
+    qproperty-alignment: 'AlignVCenter';
+    ]]
+    me.chosenTabStyle = me.chosenTabStyle or [[
+    background-color: rgba(255,30,0,60%);
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    margin-right: 1px;
+    margin-left: 1px;
+    color: ]] .. me.tabTxtColor .. [[;
+    ]]
+    me.overlayStyle = me.overlayStyle or [[
+    background-color: rgba(0,0,0,0%);
+    border: 2px solid white;]]
+    me.tabBarStyle = me.tabBarStyle or [[
+    background-color: rgba(0,0,0,0%);
+    ]]
+    me.tempWindowConf = me.tempWindowConf or {
+        buttonsize = "12",
+        buttonFontSize = "7",
+        padding = 9,
+        buttonstyle = [[
+        QLabel{ border-radius: 4px; background-color: rgba(80,80,80,80%);}
+        QLabel::hover{ background-color: rgba(60,60,60,50%);}
+        ]],
+        adjLabelstyle = [[background-color: rgba(0,0,0,90%); border: 2px solid rgb(50,50,50);]],
+    }
+    
+    me:createBaseContainers()
+    me:createTabs()
+    
+    if me.tabBarColor then
+        me:setTabBarColor(me.tabBarColor)
+    else
+        me.tabBarColor = "black"
+    end
+    
+    if not str_match(" " .. me.activeTabStyle, "(%scolor:).-(;)") then
+        me.activeTabFGColor = me.activeTabFGColor or me.tabTxtColor
+    end
+    if not str_match(" " .. me.inactiveTabStyle, "(%scolor:).-(;)") then
+        me.inactiveTabFGColor = me.inactiveTabFGColor or me.tabTxtColor
+    end
+    
+    if me.activeTabFGColor then me:setActiveTabFGColor(me.activeTabFGColor) end
+    if me.inactiveTabFGColor then me:setInactiveTabFGColor(me.inactiveTabFGColor) end
+    
+    me.current = me.current or me.tabs[#me.tabs]
+    if me.tabs[1] then me:activateTab(me.tabs[1]) end
+    tempTimer(0, function()
+        if me.tabs[1] then me[me.tabs[#me.tabs] .. "center"]:hide() end
+    end)
+    
+    if not Adjustable.TabWindow.all[me.name] then
+        Adjustable.TabWindow.all_windows[#Adjustable.TabWindow.all_windows + 1] = me.name
+    end
+    Adjustable.TabWindow.all[me.name] = me
+    
+    return me
+end</script>
+			<eventHandlerList />
+		</Script>
+		<ScriptGroup isActive="yes" isFolder="yes">
+			<name>utils</name>
+			<packageName></packageName>
+			<script></script>
+			<eventHandlerList />
+			<Script isActive="yes" isFolder="no">
+				<name>cssman</name>
+				<packageName></packageName>
+				<script>-- CSSMan by Vadi. Public domain.
+CSSMan = {}
+CSSMan.__index = CSSMan
+
+function CSSMan.new(stylesheet)
+  local obj = {stylesheet = {}}
+  setmetatable(obj, CSSMan)
+  local trim = string.trim
+  assert(
+    type(stylesheet) == "string",
+    "CSSMan.new: no stylesheet provided. A possible error is that you might have used CSSMan.new, not CSSMan:new"
+  )
+  for line in stylesheet:gmatch("[^\r\n]+") do
+    local attribute, value = line:match("^(.-):(.-);$")
+    if attribute and value then
+      attribute, value = trim(attribute), trim(value)
+      obj.stylesheet[attribute] = value
+    end
+  end
+  return obj
+end
+
+function CSSMan:set(key, value)
+  self.stylesheet[key] = value
+end
+
+function CSSMan:get(key)
+  return self.stylesheet[key]
+end
+
+function CSSMan:getCSS(key)
+  local lines, concat = {}, table.concat
+  for k, v in pairs(self.stylesheet) do
+    lines[#lines + 1] = concat({k, ": ", v, ";"})
+  end
+  return concat(lines, "\n")
+end
+
+function CSSMan:gettable()
+  return self.stylesheet
+end
+
+function CSSMan:settable(tbl)
+  assert(type(tbl) == "table", "CSSMan:settable: table expected, got " .. type(tbl))
+  self.stylesheet = tbl
+end</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>geyser additions</name>
+				<packageName></packageName>
+				<script>function Geyser.MiniConsole:clear()
+  clearWindow(self.name)
+end
+
+function Geyser.MiniConsole:append()
+  appendBuffer(self.name)
+end</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>table additions</name>
+				<packageName></packageName>
+				<script>function table.keys(tbl)
+  local k = {}
+  for key, value in pairs(tbl) do
+    k[#k + 1] = key
+  end
+  return k
+end
+
+function round(num, numDecimalPlaces)
+  local mult = 10 ^ (numDecimalPlaces or 0)
+  return math.floor(num * mult + 0.5) / mult
+end</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>register events</name>
+				<packageName></packageName>
+				<script>sym.events = sym.events or {}
+
+function sym.registerevent(name, event, func)
+  if not sym.events[name] then
+    sym.events[name] = registerAnonymousEventHandler(event, func)
+  end
+end
+
+function sym.killevent(name)
+  if sym.events[name] then
+    return killAnonymousEventHandler(sym.events[name])
+  end
+end</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>skill checker</name>
+				<packageName></packageName>
+				<script>local ignore = {'Captaincy', 'Hacking', 'Art', 'Fashion', 'Cuisine', 'Jewelry', 'WeaponModding', 'ArmorModding', 'ShipModding', 'Furnishing', 'Mixology', 'Bodymods'}
+
+function sym.gmcpcharskillsgroups()
+  if not sym.skills then
+    sym.skills = {}
+    table.foreach(gmcp.Char.Skills.Groups, function(key, skillset)
+      if not table.contains(ignore, skillset.name) then
+        sendGMCP(string.format('Char.Skills.Get %s', yajl.to_string({group=skillset.name})))
+        sym.skills[skillset.name] = {
+          rank = tonumber(skillset.rank:match('(%d+)/%d+')),
+          maxrank = tonumber(skillset.rank:match('%d+/(%d+)')),
+          list = {}
+        }
+      end
+    end)
+  end
+end
+
+function sym.gmcpcharskillslist()
+  table.foreach(gmcp.Char.Skills.List.list, function(key, skill)
+    sendGMCP(string.format('Char.Skills.Get %s', yajl.to_string({
+      group = gmcp.Char.Skills.List.group:title(),
+      name = skill
+    })))
+  end)
+end
+
+function sym.gmcpcharskillsinfo()
+  local group = gmcp.Char.Skills.Info.group:title()
+  local skill = gmcp.Char.Skills.Info.skill:title()
+  local lessons = gmcp.Char.Skills.Info.info:match('(%d+) Lessons')
+  sym.skills[group].list[#sym.skills[group].list + 1] = {skill, tonumber(lessons)}
+  if #sym.skills[group].list == sym.skills[group].maxrank then
+    table.sort(sym.skills[group].list, function(a,b) return a[2] &lt; b[2] end)
+    local sorted_list = sym.skills[group].list
+    sym.skills[group].list = {}
+    table.foreach(sorted_list, function(key, value)
+      sym.skills[group].list[#sym.skills[group].list + 1] = value[1]
+    end)
+  end
+end
+
+function sym.haveskill(skill, skillset)
+  local rank = sym.skills[skillset].rank
+  local skill = table.index_of(sym.skills[skillset].list, skill)
+  return skill &lt;= rank
+end
+
+sym.registerevent('fetch groups', 'gmcp.Char.Skills.Groups', 'sym.gmcpcharskillsgroups')
+sym.registerevent('fetch skills', 'gmcp.Char.Skills.List', 'sym.gmcpcharskillslist')
+sym.registerevent('parse skills', 'gmcp.Char.Skills.Info', 'sym.gmcpcharskillsinfo')</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>table persistence</name>
+				<packageName></packageName>
+				<script>function sym.savetable(t)
+  assert(type(t) == 'string', 'sym.savetable: bad argument #1 type (string expected, got '..type(t)..')')
+  assert(#t &gt; 0, 'sym.savetable: string cannot be empty')
+
+  t = 'sym.' .. t
+  local sep = package.config:sub(1,1) == '/' and '/' or '\\'
+  local path = getMudletHomeDir() .. sep .. t
+  assert(loadstring('if '..t..' then table.save("'..path..'", '..t..') end'))()
+end
+
+function sym.loadtable(t)
+  assert(type(t) == 'string', 'sym.savetable: bad argument #1 type (string expected, got '..type(t)..')')
+  assert(#t &gt; 0, 'sym.savetable: string cannot be empty')
+
+  t = 'sym.' .. t
+  local sep = package.config:sub(1,1) == '/' and '/' or '\\'
+  local path = getMudletHomeDir() .. sep .. t
+  assert(loadstring('if not '..t..' then '..t..' = {}; if lfs.attributes("'..path..'") then table.load("'..path..'", '..t..') end end'))()
+end</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>toboolean</name>
+				<packageName></packageName>
+				<script>function sym.toboolean(which)
+  if which == 'true' then return true end
+  if which == 'false' then return false end
+
+  return nil
+end</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>echo</name>
+				<packageName></packageName>
+				<script>sym.echo = function(what)
+  decho('&lt;192,192,192&gt;(&lt;255,255,155&gt;Nightstalker&lt;192,192,192&gt;): &lt;255,255,255&gt;'..what..'\n')
+end</script>
+				<eventHandlerList />
+			</Script>
+		</ScriptGroup>
+		<ScriptGroup isActive="yes" isFolder="yes">
+			<name>interface</name>
+			<packageName></packageName>
+			<script>sym.ui = sym.ui or {}</script>
+			<eventHandlerList />
+			<ScriptGroup isActive="yes" isFolder="yes">
+				<name>setup</name>
+				<packageName></packageName>
+				<script></script>
+				<eventHandlerList />
+				<Script isActive="yes" isFolder="no">
+					<name>theme</name>
+					<packageName></packageName>
+					<script>-- Looks adopted from the Mudlet base UI: midnight, ember and hardlight.
+-- Click the half-filled circle in the Modules title bar to cycle through them.
+-- The chosen look is remembered between sessions.
+
+local themes = {
+  midnight = {
+    label = "Midnight", blurb = "cool slate and cyan",
+    accent = "#4fc1e9", bg = "#1b1e23", panel = "#14171c",
+    border = "#3a4149", borderSoft = "#2b3138",
+    text = "#e8eef4", textDim = "#96a0ab", font = "Ubuntu",
+    hover = "rgba(90,100,110,50%)",
+    tabActive = "#2b323b", tabInactive = "#1f242a", gaugeBack = "#2c313a",
+    gauges = { hp = "#2f9e3f", mp = "#2f6f9e", xp = "#c28f2c", mv = "#2f9e8a", enemy = "#b23a3a" },
+    console = nil,
+  },
+  ember = {
+    label = "Ember", blurb = "warm firelit fantasy",
+    accent = "#e2703a", bg = "#191310", panel = "#0f0b09",
+    border = "#4a3527", borderSoft = "#2e231b",
+    text = "#ddd3c6", textDim = "#8d7f70", font = "Bitstream Vera Serif",
+    hover = "rgba(226,112,58,22%)",
+    tabActive = "#2a201a", tabInactive = "#17120f", gaugeBack = "#2a201a",
+    gauges = { hp = "#c0452b", mp = "#7a4a9e", xp = "#c9962e", mv = "#7f9153", enemy = "#8e2f3a" },
+    console = { 18, 13, 11 },
+  },
+  hardlight = {
+    label = "Hardlight", blurb = "cold instrument sci-fi",
+    accent = "#8f7bff", bg = "#111420", panel = "#090b12",
+    border = "#2f3559", borderSoft = "#1d2236",
+    text = "#e6ebff", textDim = "#8a93b8", font = "Ubuntu Condensed",
+    hover = "rgba(143,123,255,22%)",
+    tabActive = "#1d2236", tabInactive = "#12151f", gaugeBack = "#1e2338",
+    gauges = { hp = "#17c3a2", mp = "#7a6cff", xp = "#cfc23f", mv = "#3aa8e0", enemy = "#ff4d6d" },
+    console = { 9, 11, 20 },
+  },
+}
+
+local themeOrder = { "midnight", "ember", "hardlight" }
+local defaultThemeName = "midnight"
+local defaultConsoleTint = { 0, 0, 0, 255 }
+
+-- which colour of the look each class gauge uses
+local gaugeColours = {
+  health = "hp", nanites = "mp", sanity = "mv", parts = "mp",
+  plasma = "enemy", bullets = "xp", rage = "enemy",
+}
+
+local containerTitles = {
+  top = "MODULES", bottom = "VITALS", left = "STARCHART", right = "BEACON",
+  crew = "CREW STATUS", topright = "CHAT", bottomright = "ROOM INFO",
+  topleft = "MAP", bottomleft = "MINDSIM",
+}
+
+-- font size of the tabs of the chat, map and info tab windows
+sym.ui.tabfontsize = 10
+-- height in pixels of the tab row of those windows
+sym.ui.tabbarheight = 24
+
+local paletteGlyph = "◐"
+
+sym.ui.theme = sym.ui.theme or {}
+sym.ui.css = sym.ui.css or {}
+sym.ui.headerRules = sym.ui.headerRules or {}
+
+local function settingsFile()
+  return getMudletHomeDir() .. "/sym.ui.look"
+end
+
+-- a bar is a thin line along the bottom of its zone, with the value above it
+local function gaugeStyle(colour)
+  return string.format(
+    [[background-color: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(0,0,0,0), stop:0.6999 rgba(0,0,0,0), stop:0.70 %s, stop:1 %s); border: none; margin: 0px 3px;]],
+    colour, colour)
+end
+
+local function rebuildCss()
+  local theme, css = sym.ui.theme, sym.ui.css
+  css.dock = string.format("background-color: %s; border: 1px solid %s;", theme.bg, theme.border)
+  css.panel = string.format(
+    [[background-color: %s; color: %s; border: 1px solid %s; border-radius: 6px;]],
+    theme.panel, theme.text, theme.borderSoft)
+  css.headerRule = string.format([[background-color: %s; border: 0px;]], theme.borderSoft)
+  css.button = string.format(
+    [[QLabel{ border-color: %s; background-color: %s; } QLabel::hover{ background-color: %s; }]],
+    theme.border, theme.bg, theme.hover)
+  css.tabActive = string.format(
+    [[background-color: %s; border: 1px solid %s; border-bottom: 2px solid %s; border-top-left-radius: 4px; border-top-right-radius: 4px;]],
+    theme.tabActive, theme.border, theme.accent)
+  css.tabInactive = string.format(
+    [[background-color: %s; border: 1px solid %s; border-bottom: 2px solid %s; border-top-left-radius: 4px; border-top-right-radius: 4px;]],
+    theme.tabInactive, theme.borderSoft, theme.borderSoft)
+  -- the adjustable tab windows: tab row, tabs, and the area under the tabs
+  css.twActive = string.format(
+    [[background-color: %s; color: %s; border: 1px solid %s; border-bottom: 2px solid %s; border-top-left-radius: 4px; border-top-right-radius: 4px; margin: 0px 1px;]],
+    theme.tabActive, theme.text, theme.border, theme.accent)
+  css.twInactive = string.format(
+    [[QLabel{ background-color: %s; color: %s; border: 1px solid %s; border-bottom: 2px solid %s; border-top-left-radius: 4px; border-top-right-radius: 4px; margin: 0px 1px; } QLabel::hover{ background-color: %s; color: %s; }]],
+    theme.tabInactive, theme.textDim, theme.borderSoft, theme.borderSoft, theme.tabActive, theme.text)
+  css.twChosen = string.format(
+    [[background-color: %s; color: %s; border: 1px solid %s; border-top-left-radius: 4px; border-top-right-radius: 4px; margin: 0px 1px;]],
+    theme.accent, theme.bg, theme.accent)
+  css.twOverlay = [[background-color: rgba(0,0,0,0%); border: 2px solid ]] .. theme.accent .. ";"
+  css.twBar = [[background-color: transparent; border: 0px;]]
+  css.twFooter = [[background-color: transparent; border: 0px;]]
+  css.twCenter = [[background-color: transparent; border: 0px;]]
+  css.gaugeBack = gaugeStyle(theme.gaugeBack)
+  css.gaugeText = [[background-color: transparent; padding-left: 8px; padding-bottom: 6px;]]
+end
+
+local function fillTheme(name)
+  for field in pairs(sym.ui.theme) do sym.ui.theme[field] = nil end
+  for field, value in pairs(themes[name]) do sym.ui.theme[field] = value end
+  sym.ui.themeName = name
+  rebuildCss()
+end
+
+local function saveSettings()
+  table.save(settingsFile(), sym.ui.settings)
+end
+
+function sym.ui.load_theme()
+  sym.ui.settings = {}
+  if io.exists(settingsFile()) and not pcall(table.load, settingsFile(), sym.ui.settings) then
+    sym.ui.settings = {}
+  end
+  fillTheme(themes[sym.ui.settings.theme] and sym.ui.settings.theme or defaultThemeName)
+end
+
+-- styles one tab; used by the chat, map and info tabs and the module buttons
+function sym.ui.style_tab(label, text, active, fontSize)
+  local theme = sym.ui.theme
+  if label.setFont then label:setFont(theme.font) end
+  label:setFontSize(fontSize or 11)
+  label:setStyleSheet(active and sym.ui.css.tabActive or sym.ui.css.tabInactive)
+  label:echo(text, active and theme.text or theme.textDim, 'c')
+end
+
+function sym.ui.style_gauge(name)
+  local gauge = sym.ui[name]
+  if not gauge then return end
+  if gauge.text.setFont then gauge.text:setFont(sym.ui.theme.font) end
+  gauge.text:setFontSize(10)
+  gauge:setStyleSheet(gaugeStyle(sym.ui.theme.gauges[gaugeColours[name]]), sym.ui.css.gaugeBack, sym.ui.css.gaugeText)
+  gauge:setFgColor("white")
+  gauge:setAlignment("l")
+  gauge:setBold(true)
+end
+
+-- the look of the buttons and title bar of tabs pulled out into windows of their own
+function sym.ui.tempwindow_conf()
+  local css = sym.ui.css
+  return {
+    buttonsize = "12", buttonFontSize = "7", padding = 9,
+    buttonstyle = css.button, adjLabelstyle = css.dock,
+  }
+end
+
+-- paints one tab window, and every tab in it, in the current look
+function sym.ui.style_tabwindow(w)
+  local theme, css = sym.ui.theme, sym.ui.css
+  w.tabTxtColor = theme.text
+  w.activeTabStyle, w.inactiveTabStyle = css.twActive, css.twInactive
+  w.chosenTabStyle, w.overlayStyle = css.twChosen, css.twOverlay
+  w.tabBarStyle, w.footerStyle, w.centerStyle = css.twBar, css.twFooter, css.twCenter
+  w.tempWindowConf = sym.ui.tempwindow_conf()
+  w.tabBar:setStyleSheet(css.twBar)
+  w.footer:setStyleSheet(css.twFooter)
+  for _, name in ipairs(w.tabs) do
+    local tab = w[name]
+    if tab then
+      local style = (name == w.current) and css.twActive or css.twInactive
+      tab.adjLabelstyle = style
+      tab.titleTxtColor = theme.text
+      tab.buttonstyle = css.button
+      tab.adjLabel:setStyleSheet(style)
+      tab.adjLabel:setFont(theme.font)
+      tab.adjLabel:setFontSize(sym.ui.tabfontsize)
+      tab.adjLabel:echo(tab.tabText, nil, 'c')
+      tab.exitLabel:setStyleSheet(css.button)
+      tab.minimizeLabel:setStyleSheet(css.button)
+    end
+    local center = w[name .. 'center']
+    if center then center:setStyleSheet(css.twCenter) end
+  end
+end
+
+-- paints every tab window, including those made by dragging a tab out of one
+function sym.ui.style_tabwindows()
+  if not (Adjustable and Adjustable.TabWindow and Adjustable.TabWindow.all) then return end
+  for _, w in pairs(Adjustable.TabWindow.all) do
+    sym.ui.style_tabwindow(w)
+  end
+  -- tabs floating free of any window keep the look they were given when they left
+  for name, owner in pairs(Adjustable.TabWindow.allTabs) do
+    local tab = owner[name]
+    if tab and tab.floating then
+      tab.adjLabelstyle = sym.ui.css.twActive .. " qproperty-alignment: 'AlignTop';"
+      tab.adjLabel:setStyleSheet(tab.adjLabelstyle)
+      local center = owner[name .. 'center']
+      if center then center:setStyleSheet(sym.ui.css.twCenter) end
+    end
+  end
+end
+
+-- makes a tab window that fills `parent`, one tab for each name in `tabs`. Each tab's
+-- contents go into window[name .. 'center'].
+function sym.ui.make_tabwindow(name, tabs, parent)
+  local theme, css = sym.ui.theme, sym.ui.css
+  local list = {}
+  for i, tab in ipairs(tabs) do list[i] = tab end
+  local window = Adjustable.TabWindow:new({
+    name = name, x = 0, y = 0, width = '100%', height = '100%',
+    tabs = list,
+    tabBarHeight = sym.ui.tabbarheight,
+    tabTxtColor = theme.text,
+    activeTabStyle = css.twActive, inactiveTabStyle = css.twInactive,
+    chosenTabStyle = css.twChosen, overlayStyle = css.twOverlay,
+    tabBarStyle = css.twBar, footerStyle = css.twFooter, centerStyle = css.twCenter,
+    tempWindowConf = sym.ui.tempwindow_conf(),
+  }, parent)
+  sym.ui.style_tabwindow(window)
+  return window
+end
+
+-- is this tab the one showing in its window (or floating free)?
+function sym.ui.tab_showing(tab)
+  local owner = Adjustable.TabWindow.allTabs[tab]
+  local object = owner and owner[tab]
+  if not object then return false end
+  if object.floating then return true end
+  return owner.current == tab and not (owner.hidden or owner.auto_hidden)
+end
+
+-- brings a tab to the front, wherever it has been dragged to
+function sym.ui.select_tab(tab)
+  local owner = Adjustable.TabWindow.allTabs[tab]
+  local object = owner and owner[tab]
+  if not object then return end
+  if object.floating then
+    object:show()
+    object:raiseAll()
+    return
+  end
+  owner:activateTab(tab)
+end
+
+local function listed(list, value)
+  for _, item in ipairs(list or {}) do
+    if item == value then return true end
+  end
+  return false
+end
+
+-- runs whenever a tab is brought to the front, whether by a click or by a script
+function sym.ui.tab_activated(window)
+  local tab = window.current
+  if not tab then return end
+  local ui = sym.ui
+  if ui.chat and ui.chat.config and listed(ui.chat.config.channels, tab) then
+    ui.chat.currenttab = tab
+    if ui.chat.unread then
+      ui.chat.unread[tab] = nil
+      if tab == ui.chat.config.alltab then ui.chat.unread = {} end
+      if ui.chat.paint then ui.chat:paint() end
+    end
+  elseif ui.mapper and ui.mapper.config and listed(ui.mapper.config.maps, tab) then
+    ui.mapper.currenttab = tab
+  elseif ui.info and ui.info.config and listed(ui.info.config.types, tab) then
+    ui.info.currenttab = tab
+  end
+end
+
+-- the library has no event for a tab coming to the front, so its method is wrapped.
+-- Done once, so loading this script again does not wrap it twice.
+if Adjustable and Adjustable.TabWindow and Adjustable.TabWindow.activateTab ~= sym.ui.activate_wrapper then
+  local original = Adjustable.TabWindow.activateTab
+  sym.ui.activate_wrapper = function(self, tab)
+    original(self, tab)
+    pcall(sym.ui.tab_activated, self)
+  end
+  Adjustable.TabWindow.activateTab = sym.ui.activate_wrapper
+end
+
+local function sameTint(one, other)
+  return one and other and one[1] == other[1] and one[2] == other[2]
+    and one[3] == other[3] and one[4] == other[4]
+end
+
+-- A look also tints the background behind the game's text, but only while that
+-- background is still Mudlet's default black or a tint we applied ourselves.
+local function applyConsoleTint()
+  local current = { getBackgroundColor("main") }
+  if not sameTint(current, sym.ui.settings.consoleTint or defaultConsoleTint) then
+    sym.ui.settings.consoleTint = nil
+    return
+  end
+  local tint = sym.ui.theme.console
+  local base = tint or defaultConsoleTint
+  local wanted = { base[1], base[2], base[3], current[4] }
+  if not sameTint(current, wanted) then
+    setBackgroundColor("main", wanted[1], wanted[2], wanted[3], wanted[4])
+  end
+  sym.ui.settings.consoleTint = tint and wanted or nil
+end
+
+-- Captured lines carry the main console's background with them, so every text
+-- pane uses that same colour.
+local function matchPanesToConsole()
+  local r, g, b = getBackgroundColor("main")
+  local function paint(win)
+    if win then setBackgroundColor(win.name, r, g, b, 255) end
+  end
+  for _, area in ipairs({ sym.ui.chat, sym.ui.mapper, sym.ui.info }) do
+    if area and area.config then
+      area.config.windowcolours = { r = r, g = g, b = b }
+      for name, win in pairs(area.windows or {}) do
+        if not (area == sym.ui.mapper and name == 'Mudlet') then paint(win) end
+      end
+    end
+  end
+  paint(crewStatus)
+  paint(beaconMini)
+  paint(schartMini)
+end
+
+local function styleContainer(key)
+  local container = sym.ui.adj and sym.ui.adj[key]
+  if not container then return end
+  local theme, css = sym.ui.theme, sym.ui.css
+  container.adjLabelstyle = css.dock
+  container.adjLabel:setStyleSheet(css.dock)
+  container.buttonstyle = css.button
+  container.exitLabel:setStyleSheet(css.button)
+  container.minimizeLabel:setStyleSheet(css.button)
+  container:setTitle(string.format([[&lt;span style="color: %s;"&gt;&amp;#9776;&lt;/span&gt; %s]], theme.textDim, containerTitles[key]), theme.accent, "l8")
+  if not sym.ui.headerRules[key] then
+    -- the line closing off the header row
+    container.goInside = false
+    sym.ui.headerRules[key] = Geyser.Label:new({
+      name = 'sym.ui.rule.' .. key, x = 0, y = 19, width = '100%', height = 1, clickthrough = true,
+    }, container)
+    container.goInside = true
+  end
+  sym.ui.headerRules[key]:setStyleSheet(css.headerRule)
+end
+
+local function createPaletteButton()
+  local container = sym.ui.adj and sym.ui.adj.top
+  if not container then return end
+  if not sym.ui.paletteButton then
+    local size = tonumber(container.buttonsize) or 15
+    container.goInside = false
+    sym.ui.paletteButton = Geyser.Label:new({
+      name = 'sym.ui.palette', x = -(size * 3.8), y = 4, width = size, height = size,
+      fontSize = container.buttonFontSize,
+    }, container)
+    container.goInside = true
+    sym.ui.paletteButton:setClickCallback(function() sym.ui.cycle_theme() end)
+  end
+  local theme = sym.ui.theme
+  sym.ui.paletteButton:setStyleSheet(sym.ui.css.button)
+  sym.ui.paletteButton:echo(paletteGlyph, theme.textDim, 'c')
+  sym.ui.paletteButton:setToolTip(string.format("Change the look - now %s, %s", theme.label, theme.blurb), 0)
+end
+
+-- repaints everything that is on screen in the current look
+function sym.ui.restyle()
+  applyConsoleTint()
+  saveSettings()
+  for key in pairs(containerTitles) do styleContainer(key) end
+  createPaletteButton()
+  for _, key in ipairs({ 'left', 'right', 'top', 'bottom', 'topright', 'bottomright', 'topleft', 'bottomleft' }) do
+    if sym.ui[key] then sym.ui[key]:setStyleSheet(sym.ui.css.panel) end
+  end
+  matchPanesToConsole()
+  if sym.ui.header then
+    for key, module in ipairs(sym.ui.modulelist) do
+      sym.ui.style_module(key, module)
+    end
+  end
+  sym.ui.style_tabwindows()
+  if sym.ui.chat and sym.ui.chat.paint then sym.ui.chat:paint() end
+  for name in pairs(gaugeColours) do sym.ui.style_gauge(name) end
+  -- redraw the text that is built from game data, so it picks up the new colours
+  local char = gmcp and gmcp.Char
+  if sym.ui.footer and char and char.Vitals and char.Status and char.Name then
+    pcall(sym.ui.update_mindsim)
+  end
+  if sym.ui.info and sym.ui.info.windows and sym.ui.info.windows.Room and sym.ui.roomplayers and sym.ui.roomitems then
+    pcall(sym.ui.update_room)
+  end
+  if sym.ui.info and sym.ui.info.windows and sym.ui.info.windows.Tasks and sym.ui.tasklist then
+    pcall(sym.ui.update_tasks)
+  end
+  if sym.ui.broker and sym.ui.broker.container then
+  sym.ui.broker.container:setStyleSheet(sym.ui.css.panel)
+  if sym.ui.broker.panel then
+    sym.ui.broker.panel:setStyleSheet(sym.ui.css.panel)
+  end
+  sym.ui.broker:render()
+end
+end
+
+function sym.ui.set_theme(name)
+  if not themes[name] then return false end
+  fillTheme(name)
+  sym.ui.settings.theme = name
+  sym.ui.restyle()
+  cecho(string.format("\n&lt;cyan&gt;[ Nightstalker UI ] Look: &lt;yellow&gt;%s&lt;cyan&gt; - %s.&lt;reset&gt;\n",
+    sym.ui.theme.label, sym.ui.theme.blurb))
+  return true
+end
+
+function sym.ui.cycle_theme()
+  for index, name in ipairs(themeOrder) do
+    if name == sym.ui.themeName then
+      return sym.ui.set_theme(themeOrder[index % #themeOrder + 1])
+    end
+  end
+  return sym.ui.set_theme(defaultThemeName)
+end
+</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>create background</name>
+					<packageName></packageName>
+					<script>function sym.ui.create_background()
+  sym.ui.adj = sym.ui.adj or {} 
+  sym.ui.adj.top = Adjustable.Container:new({name = 'Module', x = '25%', y = 0, width = '50%', height = '5%', }) 
+  sym.ui.adj.bottom = Adjustable.Container:new({name = 'Gauges', x = '25%', y = '95%', width = '50%', height = '5%', }) 
+  sym.ui.adj.left = Adjustable.Container:new({name = 'Starchart', x = '25%', y = '5%', width = '15%', height = '30%', }) 
+  sym.ui.adj.right = Adjustable.Container:new({name = 'Beacon', x = '40%', y = '5%', width = '15%', height = '25%', })
+
+  sym.ui.adj.crew = Adjustable.Container:new({name = 'Crew Status', x = '25%', y = '25%', width = '15%', height = '15%', })
+  crewStatus = crewStatus or Geyser.MiniConsole:new({name = "Crew",  x=0, y=0,  autoWrap = false,  color = "black", fontSize = 11,  width="100%", height="100%",}, sym.ui.adj.crew)
+
+  sym.ui.left = Geyser.Label:new({ name = 'sym.ui.left', x = 0, y = 0, width = '100%', height = '100%', }, sym.ui.adj.left)
+  sym.ui.left:setStyleSheet(sym.ui.css.panel)
+
+  sym.ui.right = Geyser.Label:new({ name = 'sym.ui.right', x = 0, y = 0, width = '100%', height = '100%', }, sym.ui.adj.right)
+  sym.ui.right:setStyleSheet(sym.ui.css.panel)
+
+  sym.ui.top = Geyser.Label:new({ name = 'sym.ui.top', x = 0, y = 0, width = '100%', height = '100%', }, sym.ui.adj.top)
+  sym.ui.top:setStyleSheet(sym.ui.css.panel)
+
+  sym.ui.bottom = Geyser.Label:new({ name = 'sym.ui.bottom', x = 0, y = 0, width = '100%', height = '100%', }, sym.ui.adj.bottom)
+  sym.ui.bottom:setStyleSheet(sym.ui.css.panel)
+end</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>create boxes</name>
+					<packageName></packageName>
+					<script>
+function sym.ui.create_boxes()
+  local fontsize = sym.ui.info.config.fontsize
+  sym.ui.adj = sym.ui.adj or {} 
+   
+  sym.ui.adj.topright = Adjustable.Container:new({name = 'Chat', x = '75%', y = 0, width = '25%', height = '50%', }) 
+  sym.ui.adj.bottomright = Adjustable.Container:new({name = 'Room Info', x = '75%', y = '50%', width = '25%', height = '50%',}) 
+  sym.ui.adj.topleft = Adjustable.Container:new({name = 'Map', x = '0%', y = '0%', width = '25%', height = '75%', }) 
+  sym.ui.adj.bottomleft = Adjustable.Container:new({name = 'Mindsim', x = '0%', y = '75%', width = '25%', height = '25%', fontSize = fontsize}) 
+    
+  sym.ui.topright = Geyser.Label:new({ name = 'sym.ui.topright', x = 0, y = 0, width = '100%', height = '100%', }, sym.ui.adj.topright)
+  sym.ui.topright:setStyleSheet(sym.ui.css.panel)
+
+  sym.ui.bottomright = Geyser.Label:new({ name = 'sym.ui.bottomright', x = 0, y = 0, width = '100%', height = '100%', }, sym.ui.adj.bottomright)
+  sym.ui.bottomright:setStyleSheet(sym.ui.css.panel)
+
+  sym.ui.topleft = Geyser.Label:new({ name = 'sym.ui.topleft',  x = 0, y = 0, width = '100%', height = '100%',  fontSize = fontsize }, sym.ui.adj.topleft)
+  sym.ui.topleft:setStyleSheet(sym.ui.css.panel)
+
+  sym.ui.bottomleft = Geyser.Label:new({ name = 'sym.ui.bottomleft',  x = 0, y = 0, width = '100%', height = '100%',  fontSize = fontsize }, sym.ui.adj.bottomleft)
+  sym.ui.bottomleft:setStyleSheet(sym.ui.css.panel)
+
+  beaconMini = beaconMini or Geyser.MiniConsole:new({name = "beacon",  x=0, y=0,  autoWrap = true,  color = "black", fontSize = (fontsize - 1),  width="100%", height="100%",}, sym.ui.adj.right)
+  schartMini = schartMini or Geyser.MiniConsole:new({name = "starchart",  x=0, y=0,  autoWrap = false,  color = "black",font = 'square', fontSize = (fontsize - 4),  width="100%", height="100%",}, sym.ui.adj.left)
+
+end</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>create gauges</name>
+					<packageName></packageName>
+					<script>function sym.ui.create_gauges(class)
+  sym.ui.footer = Geyser.HBox:new({ name = "sym.ui.footer", x = 0, y = 0, width = "100%", height = "100%", }, sym.ui.bottom)
+
+  sym.ui.leftcolumn = Geyser.VBox:new({ name = "sym.ui.leftcolumn", }, sym.ui.footer)
+
+  if class == 'Nanoseer' then
+    sym.ui.middlecolumn = Geyser.VBox:new({ name = "sym.ui.middlecolumn", }, sym.ui.footer)
+  end
+
+  sym.ui.rightcolumn = Geyser.VBox:new({ name = "sym.ui.rightcolumn", }, sym.ui.footer)
+
+  local function gauge(name, column)
+    sym.ui[name] = Geyser.Gauge:new({ name = 'sym.ui.'..name, strict = true }, column)
+    sym.ui.style_gauge(name)
+    sym.ui[name]:setValue(100,100)
+  end
+
+  gauge('health', sym.ui.leftcolumn)
+
+  if class == 'Nanoseer' then
+    gauge('nanites', sym.ui.middlecolumn)
+    gauge('sanity', sym.ui.rightcolumn)
+  elseif class == 'Engineer' then
+    gauge('parts', sym.ui.rightcolumn)
+  elseif class == 'B.E.A.S.T.' then
+    gauge('plasma', sym.ui.rightcolumn)
+  elseif class == 'Scoundrel' then
+    gauge('bullets', sym.ui.rightcolumn)
+  elseif class == 'Fury' then
+    gauge('rage', sym.ui.rightcolumn)
+  end
+end</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>gmcp additions</name>
+					<packageName></packageName>
+					<script>function sym.registergmcpadditions()
+  sendGMCP('Core.Supports.Add ["Comm.Channel 1"]')
+  sendGMCP('Core.Supports.Add ["IRE.Tasks 1"]')
+  sendGMCP('Core.Supports.Add ["IRE.Target 1"]')
+	sendGMCP('Comm.Channel.Players ""')
+end
+
+sym.registerevent('gmcp additions', 'gmcp.Char.Name', 'sym.registergmcpadditions')</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>mindsim interface</name>
+					<packageName></packageName>
+					<script>local function getSystemColour(amount)
+  amount = tonumber(amount)
+  if amount &gt; 92.5 then
+    return 'MistyRose'
+  elseif amount &gt; 70 then
+    return 'yellow'
+  elseif amount &gt; 30 then
+    return 'Orange'
+  else
+    return 'red'
+  end
+end
+
+-- swaps the neutral colours of the panel text for those of the current look
+local function paint(text)
+  local theme = sym.ui.theme
+  local colours = { grey = theme.textDim, gray = theme.textDim, white = theme.text, turquoise = theme.accent }
+  return (text:gsub('(color%s*=%s*")(%a+)(")', function(before, colour, after)
+    return before .. (colours[colour] or colour) .. after
+  end))
+end
+
+function sym.ui.update_mindsim()
+  if not gmcp.Char.Vitals then return end
+
+  local class = gmcp.Char.Status.class
+
+  if not sym.ui.footer then sym.ui.create_gauges(class) end
+  local hpper = math.floor(gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp * 100)
+  sym.ui.health:setValue(tonumber(gmcp.Char.Vitals.hp), tonumber(gmcp.Char.Vitals.maxhp), [[&lt;font color="]]..getSystemColour(hpper)..[["&gt;Health: &lt;b&gt;]] .. string.format('%s / %s', gmcp.Char.Vitals.hp, gmcp.Char.Vitals.maxhp).."&lt;/b&gt;")
+  if class == 'Nanoseer' then
+    sym.ui.nanites:setValue(tonumber(gmcp.Char.Vitals.nn), tonumber(gmcp.Char.Vitals.maxnn), 'Nanites: ' .. gmcp.Char.Vitals.formatnn)
+    sym.ui.sanity:setValue(tonumber(gmcp.Char.Vitals.sa), tonumber(gmcp.Char.Vitals.maxsa), 'Sanity: ' .. gmcp.Char.Vitals.formatsa)
+  elseif class == 'Engineer' then
+    sym.ui.parts:setValue(tonumber(gmcp.Char.Vitals.pt), tonumber(gmcp.Char.Vitals.maxpt), 'Parts: ' .. gmcp.Char.Vitals.formatpt)
+  elseif class == 'B.E.A.S.T.' then
+    sym.ui.plasma:setValue(tonumber(gmcp.Char.Vitals.pl), tonumber(gmcp.Char.Vitals.maxpl), 'Plasma: ' .. gmcp.Char.Vitals.formatpl..' \(&lt;font color="yellow"&gt;'..gmcp.Char.Vitals.pl..'&lt;font color="white"&gt;\)')
+  elseif class == 'Scoundrel' then
+    sym.ui.bullets:setValue(tonumber(gmcp.Char.Vitals.bl), tonumber(gmcp.Char.Vitals.maxbl or 8), 'Bullets: ' .. gmcp.Char.Vitals.formatbl)
+  elseif class == 'Fury' then
+    sym.ui.rage:setValue(tonumber(gmcp.Char.Vitals.rg), 1000, 'Rage: ' .. gmcp.Char.Vitals.formatrg)
+  end
+
+if not (gmcp.Char.Vitals.ship_bearing == nil) then
+local vitals = gmcp.Char.Vitals
+local ship_dmg_cap = 100 - tonumber(vitals.ship_dmg_cap)
+local ship_dmg_engine = 100 - tonumber(vitals.ship_dmg_engine)
+local ship_dmg_sensor = 100 - tonumber(vitals.ship_dmg_sensor)
+local ship_dmg_shield = 100 - tonumber(vitals.ship_dmg_shield)
+local ship_dmg_sim = 100 - tonumber(vitals.ship_dmg_sim)
+local shields_perc = round(gmcp.Char.Vitals.ship_shield / gmcp.Char.Vitals.ship_shield_max * 100)
+local hull_perc = round(gmcp.Char.Vitals.ship_hull / gmcp.Char.Vitals.ship_hull_max * 100)
+if shields_perc &gt;= 100 then spacer1 = 3 elseif shields_perc &lt; 10 then spacer1 = 1 else spacer1 = 2 end
+if hull_perc &gt;= 100 then spacer2 = 3 elseif hull_perc &lt; 10 then spacer2 = 1 else spacer2 = 2 end
+sym.ui.bottomleft:echo(paint([[
+    &lt;p align="left" style="font-family:'Ubuntu Mono'"&gt;
+      ]]..string.rep('&amp;nbsp;', 2)..[[&lt;font color="grey"&gt;ShipSim Interface:&lt;font color="gold"&gt; ]]..gmcp.Char.Vitals.ship_name..[[&lt;/font&gt;
+    &lt;/p&gt;
+    &lt;p style="font-family:'Ubuntu Mono'"&gt;
+      ]]..string.rep('&amp;nbsp;', 2)..[[&amp;nbsp;&lt;font color="gray"&gt;Name:&lt;/font&gt;&amp;nbsp;&lt;font color="white"&gt;]]..gmcp.Char.Status.name..[[&lt;/font&gt; ]]..string.rep('&amp;nbsp;', 10 - #gmcp.Char.Status.name)..[[ &lt;font color="grey"&gt;Capacitor:&lt;/font&gt;&amp;nbsp;&lt;font color="]]..getSystemColour(ship_dmg_cap)..[["&gt;]]..ship_dmg_cap..[[&lt;/font&gt;&amp;nbsp;(]]..capacitor_bf..[[&lt;/font&gt;)]]..[[&lt;br&gt;
+      ]]..string.rep('&amp;nbsp;', 2)..[[&lt;font color="gray"&gt;Level:&lt;/font&gt;&amp;nbsp;&lt;font color="white"&gt;]]..gmcp.Char.Status.level..[[&lt;/font&gt; ]]..string.rep('&amp;nbsp;', 13 - #gmcp.Char.Status.level)..[[ &lt;font color="gray"&gt;Engine:&lt;/font&gt;&amp;nbsp;&lt;font color="]]..getSystemColour(ship_dmg_engine)..[["&gt;]]..ship_dmg_engine..[[&lt;/font&gt;&amp;nbsp;(]]..engine_bf..[[&lt;/font&gt;)]]..[[&lt;br&gt;
+      ]]..string.rep('&amp;nbsp;', 2)..[[&lt;font color="gray"&gt;Class:&lt;/font&gt;&amp;nbsp;&lt;font color="white"&gt;]]..class..[[&lt;/font&gt; ]]..string.rep('&amp;nbsp;', 13 - #class)..[[ &lt;font color="gray"&gt;Sensor:&lt;/font&gt;&amp;nbsp;&lt;font color="]]..getSystemColour(ship_dmg_sensor)..[["&gt;]]..ship_dmg_sensor..[[&lt;/font&gt;&amp;nbsp;(]]..sensor_bf..[[&lt;/font&gt;)]]..[[&lt;br&gt;
+      ]]..string.rep('&amp;nbsp;', 2)..[[&lt;font color="moccasin"&gt;Marks&lt;/font&gt;&lt;font color="gray"&gt;:&lt;/font&gt;&amp;nbsp;&lt;font color="white"&gt;]]..gmcp.Char.Status.marks..[[&lt;/font&gt; ]]..string.rep('&amp;nbsp;', 13 - #gmcp.Char.Status.marks)..[[ &lt;font color="gray"&gt;Shield:&lt;/font&gt;&amp;nbsp;&lt;font color="]]..getSystemColour(ship_dmg_shield)..[["&gt;]]..ship_dmg_shield..[[&lt;/font&gt;&amp;nbsp;(]]..shield_bf..[[&lt;/font&gt;)]]..[[&lt;br&gt;
+      ]]..string.rep('&amp;nbsp;', 1)..[[&lt;font color="gray"&gt;Health&lt;/font&gt;&lt;font color="gray"&gt;:&lt;/font&gt;&amp;nbsp;&lt;font color="]]..getSystemColour(hull_perc)..[["&gt;]]..hull_perc..[[&lt;/font&gt; ]]..[[&lt;font color = "cyan"&gt;(&lt;/font&gt;&lt;font color="]]..getSystemColour(shields_perc)..[["&gt;]]..shields_perc..[[&lt;/font&gt;&lt;font color = "cyan"&gt;)&lt;/font&gt;]]..string.rep('&amp;nbsp;', 5 - spacer1 + spacer2)..[[&lt;font color="gray"&gt;ShipSim:&lt;/font&gt;&amp;nbsp;&lt;font color="]]..getSystemColour(ship_dmg_sim)..[["&gt;]]..ship_dmg_sim..[[&lt;/font&gt;&amp;nbsp;(]]..sim_bf..[[&lt;/font&gt;)]]..[[&lt;br&gt;
+    &lt;/p&gt;
+    &lt;p style="font-family:'Ubuntu Mono'"&gt;
+      ]]..string.rep('&amp;nbsp;', 4)..[[&lt;font color="gray"&gt;Your target is: &lt;font color="turquoise"&gt;]]..gmcp.Char.Status.target..(gmcp.IRE and gmcp.IRE.Target and type(gmcp.IRE.Target.Info) == 'table' and gmcp.IRE.Target.Info.hpperc ~= '' and  [[ &lt;font color="gray"&gt;HP:&lt;/font&gt;&amp;nbsp;&lt;font color="]]..getSystemColour(gmcp.IRE.Target.Info.hpperc:gsub("%%", ""))..[["&gt;]]..gmcp.IRE.Target.Info.hpperc or '')..[[&lt;/font&gt;
+    &lt;/p&gt;
+    ]]
+    ))
+else
+sym.ui.bottomleft:echo(paint([[
+    &lt;p align="left" style="font-family:'Ubuntu Mono'"&gt;
+      ]]..string.rep('&amp;nbsp;', 13)..[[&lt;font color="grey"&gt;MindSim Interface&lt;/font&gt;
+    &lt;/p&gt;
+    &lt;p style="font-family:'Ubuntu Mono'"&gt;
+      ]]..string.rep('&amp;nbsp;', 2)..[[&amp;nbsp;&lt;font color="gray"&gt;Name:&lt;/font&gt;&amp;nbsp;&lt;font color="white"&gt;]]..gmcp.Char.Status.name..[[&lt;/font&gt; ]]..string.rep('&amp;nbsp;', 11 - #gmcp.Char.Status.name)..[[ &lt;font color="grey"&gt;Wetwiring:&lt;/font&gt;&amp;nbsp;&lt;font color="]]..getSystemColour(gmcp.Char.Vitals.wetwiring)..[["&gt;]]..gmcp.Char.Vitals.wetwiring..[[&lt;/font&gt;&amp;nbsp;(&lt;font color="]]..getSystemColour(gmcp.Char.Vitals.wetwiring_efficacy)..[["&gt;]]..gmcp.Char.Vitals.wetwiring_efficacy..[[&lt;/font&gt;)]]..[[&lt;br&gt;
+      ]]..string.rep('&amp;nbsp;', 2)..[[&lt;font color="gray"&gt;Level:&lt;/font&gt;&amp;nbsp;&lt;font color="white"&gt;]]..gmcp.Char.Status.level..[[&lt;/font&gt; ]]..string.rep('&amp;nbsp;', 12 - #gmcp.Char.Status.level)..[[ &lt;font color="gray"&gt;Muscular:&lt;/font&gt;&amp;nbsp;&lt;font color="]]..getSystemColour(gmcp.Char.Vitals.muscular)..[["&gt;]]..gmcp.Char.Vitals.muscular..[[&lt;/font&gt;&amp;nbsp;(&lt;font color="]]..getSystemColour(gmcp.Char.Vitals.muscular_efficacy)..[["&gt;]]..gmcp.Char.Vitals.muscular_efficacy..[[&lt;/font&gt;)]]..[[&lt;br&gt;
+      ]]..string.rep('&amp;nbsp;', 2)..[[&lt;font color="gray"&gt;Class:&lt;/font&gt;&amp;nbsp;&lt;font color="white"&gt;]]..class..[[&lt;/font&gt; ]]..string.rep('&amp;nbsp;', 12 - #class)..[[ &lt;font color="gray"&gt;Internal:&lt;/font&gt;&amp;nbsp;&lt;font color="]]..getSystemColour(gmcp.Char.Vitals.internal)..[["&gt;]]..gmcp.Char.Vitals.internal..[[&lt;/font&gt;&amp;nbsp;(&lt;font color="]]..getSystemColour(gmcp.Char.Vitals.internal_efficacy)..[["&gt;]]..gmcp.Char.Vitals.internal_efficacy..[[&lt;/font&gt;)]]..[[&lt;br&gt;
+      ]]..string.rep('&amp;nbsp;', 2)..[[&lt;font color="moccasin"&gt;Marks&lt;/font&gt;&lt;font color="gray"&gt;:&lt;/font&gt;&amp;nbsp;&lt;font color="white"&gt;]]..gmcp.Char.Status.marks..[[&lt;/font&gt; ]]..string.rep('&amp;nbsp;', 13 - #gmcp.Char.Status.marks)..[[ &lt;font color="gray"&gt;Sensory:&lt;/font&gt;&amp;nbsp;&lt;font color="]]..getSystemColour(gmcp.Char.Vitals.sensory)..[["&gt;]]..gmcp.Char.Vitals.sensory..[[&lt;/font&gt;&amp;nbsp;(&lt;font color="]]..getSystemColour(gmcp.Char.Vitals.sensory_efficacy)..[["&gt;]]..gmcp.Char.Vitals.sensory_efficacy..[[&lt;/font&gt;)]]..[[&lt;br&gt;
+      ]]..string.rep('&amp;nbsp;', 27)..[[&lt;font color="gray"&gt;Mind:&lt;/font&gt;&amp;nbsp;&lt;font color="]]..getSystemColour(gmcp.Char.Vitals.mind)..[["&gt;]]..gmcp.Char.Vitals.mind..[[&lt;/font&gt;&amp;nbsp;(&lt;font color="]]..getSystemColour(gmcp.Char.Vitals.mind_efficacy)..[["&gt;]]..gmcp.Char.Vitals.mind_efficacy..[[&lt;/font&gt;)]]..[[&lt;br&gt;
+    &lt;/p&gt;
+    &lt;p style="font-family:'Ubuntu Mono'"&gt;
+      ]]..string.rep('&amp;nbsp;', 4)..[[&lt;font color="gray"&gt;Your target is: &lt;font color="turquoise"&gt;]]..gmcp.Char.Status.target..(gmcp.IRE and gmcp.IRE.Target and type(gmcp.IRE.Target.Info) == 'table' and gmcp.IRE.Target.Info.hpperc ~= '' and  [[ &lt;font color="gray"&gt;HP:&lt;/font&gt;&amp;nbsp;&lt;font color="]]..getSystemColour(gmcp.IRE.Target.Info.hpperc:gsub("%%", ""))..[["&gt;]]..gmcp.IRE.Target.Info.hpperc or '')..[[&lt;/font&gt;
+    &lt;/p&gt;
+  ]]
+  ))
+ end
+end
+sym.registerevent('mindsim vitals', 'gmcp.Char.Vitals', 'sym.ui.update_mindsim')
+sym.registerevent('mindsim status', 'gmcp.Char.Status', 'sym.ui.update_mindsim')</script>
+					<eventHandlerList />
+				</Script>
+			</ScriptGroup>
+			<ScriptGroup isActive="yes" isFolder="yes">
+				<name>modules</name>
+				<packageName></packageName>
+				<script>-- these modules may well be expanded upon in the future</script>
+				<eventHandlerList />
+				<Script isActive="yes" isFolder="no">
+					<name>list/status</name>
+					<packageName></packageName>
+					<script>sym.ui.modulelist = {'PVP', 'Hunting', 'Raiding', 'Mining', 'AFK'}
+sym.ui.modulestatus = sym.ui.modulestatus or {}</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>create modules</name>
+					<packageName></packageName>
+					<script>function sym.ui.create_modules()
+  sym.ui.header = Geyser.HBox:new({ name = 'sym.ui.header', x = 0, y = 0, width = '100%', height = '100%', }, sym.ui.top)
+
+  function sym.ui.style_module(key, module)
+    sym.ui.style_tab(sym.ui['module'..module], 'F'..key..': '..module, sym.ui.modulestatus[module], 9)
+  end
+
+  table.foreach(sym.ui.modulelist, function(key, module)
+    sym.ui['module'..module] = Geyser.Label:new({ name = 'sym.ui.module.'..module }, sym.ui.header)
+    sym.ui['module'..module]:setClickCallback('sym.setmodule', module)
+    sym.ui.modulestatus[module] = false
+    sym.ui.style_module(key, module)
+  end)
+
+  function sym.setmodule(module, status)
+    if type(status) == 'boolean' then
+      sym.ui.modulestatus[module] = status
+    else
+      sym.ui.modulestatus[module] = not sym.ui.modulestatus[module]
+    end
+    raiseEvent('sym.ui.module', module)
+    sym.ui.style_module(table.index_of(sym.ui.modulelist, module), module)
+  end
+
+  function sym.checkmodule(module)
+    return sym.ui.modulestatus[module]
+  end
+end</script>
+					<eventHandlerList />
+				</Script>
+			</ScriptGroup>
+			<ScriptGroup isActive="yes" isFolder="yes">
+				<name>tabbed chat</name>
+				<packageName></packageName>
+				<script>sym.ui.chat = sym.ui.chat or {}
+sym.ui.chat.use = true</script>
+				<eventHandlerList />
+				<Script isActive="yes" isFolder="no">
+					<name>config</name>
+					<packageName></packageName>
+					<script>sym.ui.chat.config = sym.ui.chat.config or {}
+
+sym.ui.chat.config.usetimestamp = 'HH:mm:ss'
+
+sym.ui.chat.config.timestampcustomcolour = false
+
+sym.ui.chat.config.timestampfg = 'white'
+
+sym.ui.chat.config.timestampbg = 'grey'
+
+sym.ui.chat.config.channels = { 'All', 'Clan', 'Crew', 'Dynasty', 'Faction', 'Local', 'Newbie' }
+
+sym.ui.chat.config.alltab = 'All'
+
+-- show an unread count on tabs that have new messages
+sym.ui.chat.config.unread = true
+
+sym.ui.chat.config.fontsize = 10
+
+sym.ui.chat.config.preservebackground = true
+
+sym.ui.chat.config.gag = false
+
+sym.ui.chat.config.filterccc = false
+
+-- background of the chat windows; kept in step with the main window by the theme
+sym.ui.chat.config.windowcolours = { r = 0, g = 0, b = 0 }
+
+sym.ui.chat.currenttab = sym.ui.chat.currenttab or sym.ui.chat.config.alltab or sym.ui.chat.config.channels[1]</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>creation</name>
+					<packageName></packageName>
+					<script>sym.ui.chat.unread = sym.ui.chat.unread or {}
+sym.ui.chat.tabs = sym.ui.chat.tabs or {}
+sym.ui.chat.windows = sym.ui.chat.windows or {}
+
+-- puts the unread count on the tabs that have one
+function sym.ui.chat:paint()
+  for _, tab in ipairs(sym.ui.chat.config.channels) do
+    local owner = Adjustable.TabWindow.allTabs[tab]
+    if owner and owner[tab] then
+      local text = tab
+      local count = sym.ui.chat.unread[tab]
+      if count and not sym.ui.tab_showing(tab) then
+        text = string.format('%s (%d)', tab, math.min(count, 99))
+      end
+      if owner[tab].tabText ~= text then
+        owner:setTabText(tab, text)
+      end
+    end
+  end
+end
+
+sym.ui.chat.switch = function(chat)
+  sym.ui.select_tab(chat)
+end
+
+function sym.ui.chat:resetUI()
+  sym.ui.chat.container = sym.ui.topright
+  sym.ui.chat.tabwindow = sym.ui.make_tabwindow('symChatTabs', sym.ui.chat.config.channels, sym.ui.chat.container)
+end
+
+function sym.ui.chat:create()
+  sym.ui.chat:resetUI()
+  local window = sym.ui.chat.tabwindow
+
+  local winr = sym.ui.chat.config.windowcolours.r
+  local wing = sym.ui.chat.config.windowcolours.g
+  local winb = sym.ui.chat.config.windowcolours.b
+
+  for i, tab in ipairs(sym.ui.chat.config.channels) do
+    sym.ui.chat.tabs[tab] = window[tab]
+    sym.ui.chat.windows[tab] = Geyser.MiniConsole:new({
+      name = string.format('chatwin%s', tab),
+      x = 0, y = 0,
+      autoWrap = true,
+      fontSize = sym.ui.chat.config.fontsize,
+      width = '100%', height = '100%'
+    }, window[tab .. 'center'])
+    sym.ui.chat.windows[tab]:setColor(winr, wing, winb)
+  end
+
+  sym.ui.chat.switch(sym.ui.chat.config.alltab or sym.ui.chat.config.channels[1])
+end</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>echoes</name>
+					<packageName></packageName>
+					<script>function sym.ui.chat:append(chat)
+  local r = sym.ui.chat.config.windowcolours.r
+  local g = sym.ui.chat.config.windowcolours.g
+  local b = sym.ui.chat.config.windowcolours.b
+  selectCurrentLine()
+  local ofr, ofg, ofb = getFgColor()
+  local obr, obg, obb = getBgColor()
+  if sym.ui.chat.config.preservebackground then
+    setBgColor(r, g, b)
+  end
+  copy()
+  if sym.ui.chat.config.timestamp then
+    local timestamp = getTime(true, sym.ui.chat.config.timestamp)
+    local tsfg = {}
+    local tsbg = {}
+    local colourLeader = ''
+    if sym.ui.chat.config.timestampcustomcolour then
+      if type(sym.ui.chat.config.timestampfg) == 'string' then
+        tsfg = color_table[sym.ui.chat.config.timestampfg]
+      else
+        tsfg = sym.ui.chat.config.timestampfg
+      end
+      if type(sym.ui.chat.config.timestampbg) == 'string' then
+        tsbg = color_table[sym.ui.chat.config.timestampbg]
+      else
+        tsbg = sym.ui.chat.config.timestampbg
+      end
+      colourLeader = string.format('&lt;%s,%s,%s:%s,%s,%s&gt;', tsfg[1], tsfg[2], tsfg[3], tsbg[1], tsbg[2], tsbg[3])
+    else
+      colourLeader = string.format('&lt;%s,%s,%s:%s,%s,%s&gt;', ofr, ofg, ofb, obr, obg, obb)
+    end
+    local fullstamp = string.format('%s%s', colourLeader, timestamp)
+    sym.ui.chat.windows[chat]:decho(fullstamp)
+    sym.ui.chat.windows[chat]:echo(' ')
+    if sym.ui.chat.config.alltab then
+      sym.ui.chat.windows[sym.ui.chat.config.alltab]:decho(fullstamp)
+      sym.ui.chat.windows[sym.ui.chat.config.alltab]:echo(' ')
+    end
+  end
+  sym.ui.chat.windows[chat]:append()
+  if sym.ui.chat.config.gag then
+    deleteLine()
+    tempLineTrigger(1, 1, [[if isPrompt() then deleteLine() end]])
+  end
+  if sym.ui.chat.config.alltab then
+    appendBuffer(string.format('chatwin%s', sym.ui.chat.config.alltab))
+  end
+  sym.ui.chat:markUnread(chat)
+end
+
+-- counts a new message against a tab you are not looking at; nothing is
+-- counted while the All tab is showing, because the message is visible there
+function sym.ui.chat:markUnread(chat)
+  local alltab = sym.ui.chat.config.alltab
+  if not sym.ui.chat.config.unread or sym.ui.tab_showing(chat) or (alltab and sym.ui.tab_showing(alltab)) then
+    return
+  end
+  sym.ui.chat.unread[chat] = (sym.ui.chat.unread[chat] or 0) + 1
+  sym.ui.chat:paint()
+end
+
+function sym.ui.chat:cecho(chat, message)
+  local alltab = sym.ui.chat.config.alltab
+  cecho(string.format('chatwin%s', chat), message)
+  if alltab and chat ~= alltab then
+    cecho(string.format('chatwin%s', alltab), message)
+  end
+  sym.ui.chat:markUnread(chat)
+end
+
+function sym.ui.chat:decho(chat, message)
+  local alltab = sym.ui.chat.config.alltab
+  decho(string.format('chatwin%s', chat), message)
+  if alltab and chat ~= alltab then
+    decho(string.format('chatwin%s', alltab), message)
+  end
+  sym.ui.chat:markUnread(chat)
+end
+
+function sym.ui.chat:hecho(chat, message)
+  local alltab = sym.ui.chat.config.alltab
+  hecho(string.format('chatwin%s', chat), message)
+  if alltab and chat ~= alltab then
+    hecho(string.format('chatwin%s', alltab), message)
+  end
+  sym.ui.chat:markUnread(chat)
+end
+
+function sym.ui.chat:echo(chat, message)
+  local alltab = sym.ui.chat.config.alltab
+  echo(string.format('chatwin%s', chat), message)
+  if alltab and chat ~= alltab then
+    echo(string.format('chatwin%s', alltab), message)
+  end
+  sym.ui.chat:markUnread(chat)
+end</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>comms</name>
+					<packageName></packageName>
+					<script>function sym.ui.gmcpcommchanneltext()
+  local talker = gmcp.Comm.Channel.Text.talker
+
+  if sym.ui.chat.config.filterccc and (not gmcp.Comm.Channel.Players or (not table.contains(gmcp.Comm.Channel.Players, talker) and not (talker == gmcp.Char.Status.name))) then return end
+
+  local channels = sym.ui.chat.config.channels
+  local gmcpChannel = gmcp.Comm.Channel.Text.channel:lower()
+  local text = ansi2decho(gmcp.Comm.Channel.Text.text)
+  local raw = text:gsub('&lt;.-&gt;', '')
+  local r = sym.ui.chat.config.windowcolours.r
+  local g = sym.ui.chat.config.windowcolours.g
+  local b = sym.ui.chat.config.windowcolours.b
+
+  if sym.ui.chat.config.preservebackground then
+    text = text:gsub(':&gt;', string.format(':%s,%s,%s&gt;', r, g, b))
+  end
+
+  local to_channel = {
+    ['say'] = 'Local',
+    ['yell'] = 'Local',
+    ['ft'] = 'Faction',
+    ['clt'] = 'Clan',
+    ['dt'] = 'Dynasty',
+    ['ooc'] = 'Local',
+    ['emote'] = 'Local',
+    ['market'] = 'Clan',
+    ['conflict'] = 'Clan',
+    ['commerce'] = "Clan"
+  }
+
+  local channel = table.contains(channels, gmcpChannel:title()) and gmcpChannel:title() or to_channel[gmcpChannel]
+
+  if not channel then
+    if gmcpChannel:starts('tell') then
+      channel = 'Local'
+    else
+      cecho('\n&lt;red&gt;Unknown Channel: &lt;yellow&gt;' .. gmcpChannel)
+      return
+    end
+  end
+
+  sym.ui.chat:decho(channel, text .. '\n')
+
+  if sym.ui.chat.config.gag then
+    tempExactMatchTrigger(raw, function()
+      deleteLine()
+			tempLineTrigger(1, 1, [[if isPrompt() then deleteLine() end]])
+    end, 1)
+  end
+end
+
+sym.registerevent('gmcp comms', 'gmcp.Comm.Channel.Text', 'sym.ui.gmcpcommchanneltext')</script>
+					<eventHandlerList />
+				</Script>
+			</ScriptGroup>
+			<ScriptGroup isActive="yes" isFolder="yes">
+				<name>mappers</name>
+				<packageName></packageName>
+				<script>sym.ui.mapper = sym.ui.mapper or {}
+sym.ui.mapper.use = true</script>
+				<eventHandlerList />
+				<Script isActive="yes" isFolder="no">
+					<name>config</name>
+					<packageName></packageName>
+					<script>sym.ui.mapper.config = sym.ui.mapper.config or {}
+
+sym.ui.mapper.config.maps = { 'Mudlet', 'Ground', 'Space', 'Hacking' }
+
+sym.ui.mapper.config.fontsize = 10
+
+sym.ui.mapper.config.preservebackground = true
+
+sym.ui.mapper.config.gag = true
+
+sym.ui.mapper.config.starchart = true
+
+-- background of the windows; kept in step with the main window by the theme
+sym.ui.mapper.config.windowcolours = { r = 0, g = 0, b = 0 }
+
+sym.ui.mapper.currenttab = sym.ui.mapper.currenttab or sym.ui.mapper.config.maps[1]</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>creation</name>
+					<packageName></packageName>
+					<script>sym.ui.mapper.tabs = sym.ui.mapper.tabs or {}
+sym.ui.mapper.windows = sym.ui.mapper.windows or {}
+
+sym.ui.mapper.switch = function(tab)
+  sym.ui.select_tab(tab)
+end
+
+function sym.ui.mapper:resetUI()
+  sym.ui.mapper.container = sym.ui.topleft
+  sym.ui.mapper.tabwindow = sym.ui.make_tabwindow('symMapTabs', sym.ui.mapper.config.maps, sym.ui.mapper.container)
+end
+
+function sym.ui.mapper:create()
+  sym.ui.mapper:resetUI()
+  local window = sym.ui.mapper.tabwindow
+
+  local winr = sym.ui.mapper.config.windowcolours.r
+  local wing = sym.ui.mapper.config.windowcolours.g
+  local winb = sym.ui.mapper.config.windowcolours.b
+
+  for i, tab in ipairs(sym.ui.mapper.config.maps) do
+    sym.ui.mapper.tabs[tab] = window[tab]
+    local center = window[tab .. 'center']
+    if tab == 'Mudlet' then
+      sym.ui.mapper.windows[tab] = Geyser.Mapper:new({
+        name = string.format('mapwin%s', tab),
+        x = 0, y = 0,
+        width = '100%', height = '100%'
+      }, center)
+    else
+      sym.ui.mapper.windows[tab] = Geyser.MiniConsole:new({
+        name = string.format('mapwin%s', tab),
+        x = 0, y = 0,
+        fontSize = sym.ui.mapper.config.fontsize,
+        width = '100%', height = '100%'
+      }, center)
+      if not (tab == 'Space') then
+        sym.ui.mapper.windows[tab]:setColor(winr, wing, winb)
+      else
+        sym.ui.mapper.windows[tab]:setColor(0, 0, 0)
+        sym.ui.mapper.windows[tab]:setFontSize(9)
+        -- use this if you want to change the font of the space map
+        sym.ui.mapper.windows[tab]:setFont("square")
+      end
+    end
+  end
+
+  sym.ui.mapper.switch(sym.ui.mapper.config.maps[1])
+end</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>echoes</name>
+					<packageName></packageName>
+					<script>function sym.ui.mapper:append(map)
+  local r = sym.ui.mapper.config.windowcolours.r
+  local g = sym.ui.mapper.config.windowcolours.g
+  local b = sym.ui.mapper.config.windowcolours.b
+  selectCurrentLine()
+  local ofr, ofg, ofb = getFgColor()
+  local obr, obg, obb = getBgColor()
+  if sym.ui.mapper.config.preservebackground and not (map == 'Space') then
+    setBgColor(r, g, b)
+  end
+  copy()
+  sym.ui.mapper.windows[map]:append()
+  if sym.ui.mapper.config.gag then
+    deleteLine()
+    tempLineTrigger(1, 1, [[if isPrompt() then deleteLine() end]])
+  end
+end
+
+function sym.ui.mapper:decho(tab, message)
+  local r = sym.ui.mapper.config.windowcolours.r
+  local g = sym.ui.mapper.config.windowcolours.g
+  local b = sym.ui.mapper.config.windowcolours.b
+
+  if sym.ui.mapper.config.preservebackground and not (tab == 'Space') then
+    decho(string.format('mapwin%s', tab), string.format('&lt;:%s,%s,%s&gt;%s', r,g,b, message))
+  else
+    if tab == 'Space' then
+      message = message:gsub(':0,0,0&gt;', string.format(':%s,%s,%s&gt;', r, g, b))
+    end
+    decho(string.format('mapwin%s', tab), message)
+  end
+end</script>
+					<eventHandlerList />
+				</Script>
+			</ScriptGroup>
+			<ScriptGroup isActive="yes" isFolder="yes">
+				<name>information</name>
+				<packageName></packageName>
+				<script>sym.ui.info = sym.ui.info or {}
+sym.ui.info.use = true</script>
+				<eventHandlerList />
+				<Script isActive="yes" isFolder="no">
+					<name>config</name>
+					<packageName></packageName>
+					<script>sym.ui.info.config = sym.ui.info.config or {}
+
+sym.ui.info.config.types = { 'Room', 'Tasks' }
+
+sym.ui.info.config.fontsize = 12
+
+sym.ui.info.config.tasklimit = 24
+
+sym.ui.info.config.preservebackground = true
+
+sym.ui.info.config.gag = true
+
+sym.ui.info.config.displayIDs = true
+
+-- background of the windows; kept in step with the main window by the theme
+sym.ui.info.config.windowcolours = { r = 0, g = 0, b = 0 }
+
+sym.ui.info.currenttab = sym.ui.info.currenttab or sym.ui.info.config.types[1]</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>creation</name>
+					<packageName></packageName>
+					<script>sym.ui.info.tabs = sym.ui.info.tabs or {}
+sym.ui.info.windows = sym.ui.info.windows or {}
+
+sym.ui.info.switch = function(tab)
+  sym.ui.select_tab(tab)
+end
+
+function sym.ui.info:resetUI()
+  sym.ui.info.container = sym.ui.bottomright
+  sym.ui.info.tabwindow = sym.ui.make_tabwindow('symInfoTabs', sym.ui.info.config.types, sym.ui.info.container)
+end
+
+function sym.ui.info:create()
+  sym.ui.info:resetUI()
+  local window = sym.ui.info.tabwindow
+
+  local winr = sym.ui.info.config.windowcolours.r
+  local wing = sym.ui.info.config.windowcolours.g
+  local winb = sym.ui.info.config.windowcolours.b
+
+  for i, tab in ipairs(sym.ui.info.config.types) do
+    sym.ui.info.tabs[tab] = window[tab]
+    sym.ui.info.windows[tab] = Geyser.MiniConsole:new({
+      name = string.format('infowin%s', tab),
+      x = 0, y = 0,
+      autoWrap = true,
+      fontSize = sym.ui.info.config.fontsize,
+      width = '100%', height = '100%'
+    }, window[tab .. 'center'])
+    sym.ui.info.windows[tab]:setColor(winr, wing, winb)
+  end
+
+  sym.ui.info.switch(sym.ui.info.config.types[1])
+end</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>echoes</name>
+					<packageName></packageName>
+					<script>function sym.ui.info:append(tab)
+  local r = sym.ui.info.config.windowcolours.r
+  local g = sym.ui.info.config.windowcolours.g
+  local b = sym.ui.info.config.windowcolours.b
+  selectCurrentLine()
+  local ofr, ofg, ofb = getFgColor()
+  local obr, obg, obb = getBgColor()
+  if sym.ui.info.config.preservebackground then
+    setBgColor(r, g, b)
+  end
+  copy()
+  sym.ui.info.windows[tab]:append()
+  if sym.ui.info.config.gag then
+    deleteLine()
+    tempLineTrigger(1, 1, [[if isPrompt() then deleteLine() end]])
+  end
+end
+
+function sym.ui.info:cecho(tab, message)
+  cecho(string.format('infowin%s', tab), message)
+end
+
+function sym.ui.info:decho(tab, message)
+  local r = sym.ui.info.config.windowcolours.r
+  local g = sym.ui.info.config.windowcolours.g
+  local b = sym.ui.info.config.windowcolours.b
+
+  if sym.ui.info.config.preservebackground then
+    decho(string.format('infowin%s', tab), string.format('&lt;:%s,%s,%s&gt;%s', r,g,b, message))
+  else
+    decho(string.format('infowin%s', tab), message)
+  end
+end
+
+function sym.ui.info:dechoLink(tab, message, command, hint)
+  local r = sym.ui.info.config.windowcolours.r
+  local g = sym.ui.info.config.windowcolours.g
+  local b = sym.ui.info.config.windowcolours.b
+
+  if sym.ui.info.config.preservebackground then
+    dechoLink(string.format('infowin%s', tab), string.format('&lt;:%s,%s,%s&gt;%s', r,g,b, message), command, hint, true)
+  else
+    dechoLink(string.format('infowin%s', tab), message, command, hint, true)
+  end
+end
+
+function sym.ui.info:hecho(tab, message)
+  hecho(string.format('infowin%s', tab), message)
+end
+
+function sym.ui.info:echo(tab, message)
+  local alltab = sym.ui.info.config.AllTab
+  local blink = sym.ui.info.config.Blink
+  echo(string.format('infowin%s', tab), message)
+  if alltab and tab ~= alltab then
+    echo(string.format('infowin%s', alltab), message)
+  end
+end</script>
+					<eventHandlerList />
+				</Script>
+				<ScriptGroup isActive="yes" isFolder="yes">
+					<name>tasks</name>
+					<packageName></packageName>
+					<script>sym.ui.tasklist = sym.ui.tasklist or {}</script>
+					<eventHandlerList />
+					<Script isActive="yes" isFolder="no">
+						<name>update</name>
+						<packageName></packageName>
+						<script>function sym.ui.update_tasks()
+  local taskList = sym.ui.tasklist
+
+  clearWindow('infowinTasks')
+
+  local function colour(col)
+    return '&lt;'..table.concat(color_table[col], ',')..'&gt;'
+  end
+
+  local c = 0
+  for _, task in ipairs(taskList) do
+    sym.ui.info:dechoLink('Tasks', string.format('\n%s[%s%s%s] %s%s',
+      colour('yellow'),
+      task.status == '0' and '' or colour('green'),
+      task.status == '0' and ' ' or 'X',
+      colour('yellow'),
+      colour('ghost_white'),
+      task.name
+    ), 'send("'..task.cmd..'")', task.desc)
+    c = c + 1
+    if c == sym.ui.info.config.tasklimit then break end
+  end
+end</script>
+						<eventHandlerList />
+					</Script>
+					<Script isActive="yes" isFolder="no">
+						<name>events</name>
+						<packageName></packageName>
+						<script>function sym.ui.gmcpiretaskslist()
+  sym.ui.tasklist = gmcp.IRE.Tasks.List
+  sym.ui.update_tasks()
+end
+
+function sym.ui.gmcpiretasksupdate()
+  local updated = gmcp.IRE.Tasks.Update
+  if not sym.ui.tasklist or not updated then return end
+  for key, task in ipairs(sym.ui.tasklist) do
+    if task.id == updated.id then
+      sym.ui.tasklist[key] = updated
+      break
+    end
+  end
+  sym.ui.update_tasks()
+end
+
+function sym.ui.gmcpiretaskscompleted()
+  local completed = gmcp.IRE.Tasks.Completed
+  if not sym.ui.tasklist or not completed then return end
+  for key, task in ipairs(sym.ui.tasklist) do
+    if task.id == completed.id then
+      table.remove(sym.ui.tasklist, key)
+      break
+    end
+  end
+  sym.ui.update_tasks()
+end
+
+sym.registerevent('task list', 'gmcp.IRE.Tasks.List', 'sym.ui.gmcpiretaskslist')
+sym.registerevent('task update', 'gmcp.IRE.Tasks.Update', 'sym.ui.gmcpiretasksupdate')
+sym.registerevent('task completed', 'gmcp.IRE.Tasks.Completed', 'sym.ui.gmcpiretaskscompleted')</script>
+						<eventHandlerList />
+					</Script>
+				</ScriptGroup>
+				<ScriptGroup isActive="yes" isFolder="yes">
+					<name>room</name>
+					<packageName></packageName>
+					<script>sym.ui.roomplayers = sym.ui.roomplayers or {}
+sym.ui.roommobs = sym.ui.roommobs or {}
+sym.ui.roomitems = sym.ui.roomitems or {}
+sym.ui.roomfilters = sym.ui.roomfilters or {}</script>
+					<eventHandlerList />
+					<Script isActive="yes" isFolder="no">
+						<name>update</name>
+						<packageName></packageName>
+						<script>function sym.ui.update_room()
+  clearWindow('infowinRoom')
+
+  local r = sym.ui.info.config.windowcolours.r
+  local g = sym.ui.info.config.windowcolours.g
+  local b = sym.ui.info.config.windowcolours.b
+
+  local function colour(col)
+    return '&lt;'..table.concat(color_table[col] or col, ',')..'&gt;'
+  end
+
+  sym.ui.info:decho('Room', string.format('\n%sPlayers', colour('SlateBlue')))
+  local c = 0
+  for _, player in ipairs(sym.ui.roomplayers) do
+    if c % 3 == 0 then sym.ui.info:decho('Room', string.format('\n %s-', colour('SlateBlue'))) end
+    sym.ui.info:dechoLink('Room', '&lt;180,80,180&gt; X ', [[send("st ]] .. player.name .. [[")]], "click to target", true)
+    sym.ui.info:decho('Room', string.format('%s%-1s', colour('aquamarine'), player.name))
+    c = c + 1
+  end
+
+  sym.ui.roommobs = {}
+
+  local roomItems = {mobs = {}, items = {}, itemIDs = {}}
+
+  for _, item in ipairs(sym.ui.roomitems) do
+    if item.attrib and item.attrib:find('m', 1, true) then
+      sym.ui.roommobs[#sym.ui.roommobs + 1] = item
+    else
+      roomItems.items[item.name] = roomItems.items[item.name] or {}
+      roomItems.items[item.name].count = (roomItems.items[item.name].count or 0) + 1
+      roomItems.items[item.name].id = item.id
+    end
+  end
+
+  for filter, func in pairs(sym.ui.roomfilters) do
+    sym.ui.roommobs = func(sym.ui.roommobs)
+  end
+
+  sym.ui.info:decho('Room', string.format('\n\n%sMobs', colour('SlateBlue')))
+  for _, entity in pairs(sym.ui.roommobs)  do
+    local isTarget = (entity.id == sym.target)
+    local noTarget = entity.attrib:find('x', 1, true)
+    local ignoring = sym.hunter.ignore[entity.name]
+    local exception = sym.hunter.exceptions[entity.name]
+    local colours = isTarget and {'maroon', 'MediumVioletRed'} or {'SlateBlue', noTarget and 'CornflowerBlue' or 'LightBlue'}
+
+    sym.ui.info:decho('Room', string.format('\n %s-%s %s', colour(colours[1]),
+      isTarget and '&gt;' or '',
+      sym.ui.info.config.displayIDs and string.format('%s%d ', colour(isTarget and 'IndianRed' or 'MediumSlateBlue'), entity.id) or ''
+    ))
+
+    setFgColor('infowinRoom', unpack(color_table[colours[2]]))
+    setBgColor('infowinRoom', r, g, b)
+    if ignoring then setStrikeOut('infowinRoom', true) end
+    echoPopup('infowinRoom', entity.name, {
+      [[send('st ]]..entity.id..[[', false)]],
+      [[send('probe ]]..entity.id..[[', false)]],
+      [[sym.hunter.setignore(']]..entity.name..[[')]],
+      [[sym.hunter.setexception(']]..entity.name..[[')]]
+    }, {'target '..entity.id, 'probe', ignoring and 'unignore' or 'ignore', exception and 'remove exception' or 'add exception'}, true)
+  end
+
+  resetFormat()
+
+  sym.ui.info:decho('Room', string.format('\n\n%sItems', colour('SlateBlue')))
+  for entity, data in pairs(roomItems.items) do
+    sym.ui.info:decho('Room', string.format('\n %s- %s%s%s%s',
+      colour('SlateBlue'),
+      sym.ui.info.config.displayIDs and string.format('%s%d ', colour('MediumSlateBlue'), data.id) or '',
+      colour('CornflowerBlue'), entity,
+      data.count &gt; 1 and string.format(' (x%d)', data.count) or ''
+    ))
+  end
+end</script>
+						<eventHandlerList />
+					</Script>
+					<Script isActive="yes" isFolder="no">
+						<name>item events</name>
+						<packageName></packageName>
+						<script>function sym.ui.gmcpcharitemslist()
+  local list = gmcp.Char.Items.List
+  if list.location == 'room' then
+    sym.ui.roomitems = list.items
+    sym.ui.update_room()
+  end
+end
+
+function sym.ui.gmcpcharitemsadd()
+  local list = gmcp.Char.Items.Add
+  if list.location == 'room' then
+    table.insert(sym.ui.roomitems, list.item)
+    sym.ui.update_room()
+  end
+end
+
+function sym.ui.gmcpcharitemsremove()
+  local list = gmcp.Char.Items.Remove
+  if list.location == 'room' then
+    for key, item in ipairs(sym.ui.roomitems) do
+      if item.id == list.item.id then
+        table.remove(sym.ui.roomitems, key)
+        if item.id == sym.target then
+          sym.targetindex = 0
+        end
+        break
+      end
+    end
+    sym.ui.update_room()
+    if sym.checkmodule('Hunting') then raiseEvent('room_updated') end
+  end
+end
+
+sym.registerevent('items list', 'gmcp.Char.Items.List', 'sym.ui.gmcpcharitemslist')
+sym.registerevent('items add', 'gmcp.Char.Items.Add', 'sym.ui.gmcpcharitemsadd')
+sym.registerevent('items remove', 'gmcp.Char.Items.Remove', 'sym.ui.gmcpcharitemsremove')</script>
+						<eventHandlerList />
+					</Script>
+					<Script isActive="yes" isFolder="no">
+						<name>player events</name>
+						<packageName></packageName>
+						<script>function sym.ui.gmcproomplayers()
+  local list = gmcp.Room.Players
+  sym.ui.roomplayers = list
+  sym.ui.update_room()
+end
+
+function sym.ui.gmcproomaddplayer()
+  local player = gmcp.Room.AddPlayer
+  table.insert(sym.ui.roomplayers, player)
+  sym.ui.update_room()
+end
+
+function sym.ui.gmcproomremoveplayer()
+  local removed = gmcp.Room.RemovePlayer
+  for key, player in ipairs(sym.ui.roomplayers) do
+    if player.name == removed then
+      table.remove(sym.ui.roomplayers, key)
+      break
+    end
+  end
+  sym.ui.update_room()
+end
+
+sym.registerevent('room players', 'gmcp.Room.Players', 'sym.ui.gmcproomplayers')
+sym.registerevent('room addplayer', 'gmcp.Room.AddPlayer', 'sym.ui.gmcproomaddplayer')
+sym.registerevent('room removeplayer', 'gmcp.Room.RemovePlayer', 'sym.ui.gmcproomremoveplayer')</script>
+						<eventHandlerList />
+					</Script>
+					<Script isActive="yes" isFolder="no">
+						<name>target events</name>
+						<packageName></packageName>
+						<script>function sym.ui.gmcproominfo()
+  if oldnum ~= gmcp.Room.Info.num then
+    sym.targetindex = 0
+    oldnum = gmcp.Room.Info.num
+  end
+end
+
+function sym.ui.gmcpiretargetset()
+  sym.target = gmcp.IRE.Target.Set
+  sym.ui.update_room()
+
+  if sym.checkmodule('Hunting') and gmcp.Char.Vitals.bal == '1' then
+    sym.hunter.class[gmcp.Char.Status.class](sym.target)
+  end
+end
+
+sym.registerevent('target info', 'gmcp.Room.Info', 'sym.ui.gmcproominfo')
+sym.registerevent('target set', 'gmcp.IRE.Target.Set', 'sym.ui.gmcpiretargetset')</script>
+						<eventHandlerList />
+					</Script>
+					<Script isActive="yes" isFolder="no">
+						<name>rotate target</name>
+						<packageName></packageName>
+						<script>function sym.ui.rotateroomtarget()
+  local ignore = sym.hunter.ignore
+
+  if sym.targetindex == #sym.ui.roommobs then
+    sym.targetindex = 0
+  end
+
+  while sym.targetindex &lt; #sym.ui.roommobs do
+    sym.targetindex = sym.targetindex + 1
+
+    local mob = sym.ui.roommobs[sym.targetindex]
+    if not mob.attrib:find('x', 1, true) and not ignore[mob.name] then
+      send('st '..mob.id, false)
+      return
+    end
+  end
+
+  cecho("&lt;red&gt;There's nothing here.\n")
+end</script>
+						<eventHandlerList />
+					</Script>
+				</ScriptGroup>
+			</ScriptGroup>
+			<Script isActive="yes" isFolder="no">
+				<name>initialise</name>
+				<packageName></packageName>
+				<script>function sym.ui.loadthis(event, package)
+  if event == 'sysInstall' then
+    return
+  end
+  if sym.loadtimer then
+    killTimer(sym.loadtimer)
+  end
+  sym.loadtimer =
+    tempTimer(
+      0,
+      function()
+        sym.ui.load_theme()
+--        sym.ui.set_borders()
+        sym.ui.create_background()
+        sym.ui.create_boxes()
+        sym.ui.create_modules()
+        sym.ui.adj.top:show()
+         sym.ui.adj.top:connectToBorder("top")
+        sym.ui.adj.bottom:show()
+         sym.ui.adj.bottom:connectToBorder("bottom")
+        sym.ui.adj.topright:show()
+         sym.ui.adj.topright:connectToBorder("right")
+        sym.ui.adj.bottomright:show()
+         sym.ui.adj.bottomright:connectToBorder("right")
+        sym.ui.adj.topleft:show()
+         sym.ui.adj.topleft:connectToBorder("left")
+        sym.ui.adj.bottomleft:show()
+         sym.ui.adj.topleft:connectToBorder("left")
+        sym.space.boarded = false
+        capacitor_bf = "No"
+        engine_bf = "No"
+        sensor_bf = "No"
+        shield_bf = "No"
+        sim_bf = "No"
+        sym.hunter.flags.overclock = true
+        if sym.ui.chat.use then
+          sym.ui.chat:create()
+        end
+        if sym.ui.mapper.use then
+          sym.ui.mapper:create()
+        end
+        if sym.ui.info.use then
+          sym.ui.info:create()
+        end
+        sym.ui.restyle()
+        raiseEvent('sym.ui.loaded')
+      end
+    )
+end
+
+sym.registerevent('ui installed', 'sysInstall', 'sym.ui.loadthis', 'sysLuaInstallModule')
+sym.registerevent('ui loaded', 'sysLoadEvent', 'sym.ui.loadthis', 'sysLuaInstallModule')</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>rainbowtext test</name>
+				<packageName></packageName>
+				<script>local rainbowColors = {
+  {255, 0, 0},     -- red
+  {255, 165, 0},   -- orange
+  {255, 255, 0},   -- yellow
+  {0, 128, 0},     -- green
+  {0, 0, 255},     -- blue
+  {75, 0, 130},    -- indigo
+  {238, 130, 238}, -- violet
+}
+
+local function getRandomColor()
+  return rainbowColors[math.random(1, #rainbowColors)]
+end
+
+function rainbowGradientText(input)
+  local output = ""
+  local length = #input
+  local step = 1 / length
+
+  local startIndex = math.random(1, #rainbowColors)
+  local endIndex = startIndex + #rainbowColors - 1
+
+  local transitionStep = 1 / (#rainbowColors - 1)
+
+  for i = 1, length do
+    local char = input:sub(i, i)
+    local t = (i - 1) * step
+
+    local colorIndex1 = (startIndex + math.floor(t / transitionStep)) % #rainbowColors + 1
+    local colorIndex2 = (colorIndex1 % #rainbowColors) + 1
+
+    local color1 = rainbowColors[colorIndex1]
+    local color2 = rainbowColors[colorIndex2]
+
+    local subStep = (t % transitionStep) / transitionStep -- Sub-step within each color gradient
+    local r = math.floor(color1[1] + (color2[1] - color1[1]) * subStep)
+    local g = math.floor(color1[2] + (color2[2] - color1[2]) * subStep)
+    local b = math.floor(color1[3] + (color2[3] - color1[3]) * subStep)
+
+    r = math.max(0, math.min(255, r))
+    g = math.max(0, math.min(255, g))
+    b = math.max(0, math.min(255, b))
+
+    local colorString = string.format("&lt;%d,%d,%d&gt;", r, g, b)
+    output = output .. colorString .. char
+  end
+
+  return output
+end</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>gradient text</name>
+				<packageName></packageName>
+				<script>function gradientText(input, startColor, endColor)
+  local output = ""
+  local length = string.len(input)
+  local step = 2 / (length - 1)
+
+  local startR, startG, startB = startColor[1], startColor[2], startColor[3]
+  local endR, endG, endB = endColor[1], endColor[2], endColor[3]
+
+  for i = 1, length do
+    local char = input:sub(i, i)
+    local t = (i - 1) * step
+
+    if t &gt; 1 then
+      t = 2 - t
+    end
+
+    local r = math.floor(startR + (endR - startR) * t)
+    local g = math.floor(startG + (endG - startG) * t)
+    local b = math.floor(startB + (endB - startB) * t)
+    
+    r = math.max(0, math.min(255, r))
+    g = math.max(0, math.min(255, g))
+    b = math.max(0, math.min(255, b))
+    
+    local color = string.format("&lt;%d,%d,%d&gt;", r, g, b)
+    output = output .. color .. char
+  end
+
+  return output
+end</script>
+				<eventHandlerList />
+			</Script>
+		</ScriptGroup>
+		<ScriptGroup isActive="yes" isFolder="yes">
+			<name>ships</name>
+			<packageName></packageName>
+			<script>sym.space = sym.space or {}
+sym.space.flags = sym.space.flags or {}
+sym.space.weapon = sym.space.weapon or {}
+sym.space.weapon.lastfired = sym.space.weapon.lastfired or {}</script>
+			<eventHandlerList />
+			<Script isActive="yes" isFolder="no">
+				<name>manual ship repair</name>
+				<packageName></packageName>
+				<script>function sym.shiprepair()
+  local vitals = gmcp.Char.Vitals
+  local shields_perc = round(gmcp.Char.Vitals.ship_shield / gmcp.Char.Vitals.ship_shield_max * 100)
+  local hull_perc = round(gmcp.Char.Vitals.ship_hull / gmcp.Char.Vitals.ship_hull_max * 100)
+  local systems =
+    {
+      ["ship_dmg_cap"] = "capacitor",
+      ["ship_dmg_engine"] = "engine",
+      ["ship_dmg_sensor"] = "sensor",
+      ["ship_dmg_sim"] = "shipsim",
+      ["ship_dmg_shield"] = "shields",
+    }
+  if sym.space.flags.astromechs then
+    return
+  end
+  for system, value in pairs(systems) do
+    if math.floor(100 - tonumber(vitals[system])) &lt; 100 and hull_perc &gt;= 100 then
+      send("ship repair " .. value, false)
+      break
+    elseif math.floor(100 - tonumber(vitals[system])) &lt; 100 and hull_perc &lt; 100 then
+      send("ship repair hull", false)
+      break
+    else
+    end
+  end
+end</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>ship pve list</name>
+				<packageName></packageName>
+				<script>shipPVE =
+  {
+    "Leviathan",
+    "Devourer",
+    "Anomaly",
+    "Binary",
+    "Cleax",
+    "Trinaries",
+    "Miningdrone",
+    "Rogueai",
+    "Platform",
+    "Assassin",
+    "Sarkeen"
+  }</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>weapon loadouts</name>
+				<packageName></packageName>
+				<script>local count = 0
+
+function fireShields()
+  for weapon_id, weapon in pairs(sym.space.weapon) do
+    if weapon.ready == "Yes" and shouldFireAtShields(weapon) and sym.space.targetshields then
+      if count &lt; 2 and weapon_id ~= sym.space.weapon.lastfired then
+        send('ship weapon fire ' .. weapon_id .. ' ' .. target)
+        sym.space.weapon.lastfired = weapon_id
+        count = count + 1
+      end
+    else
+      break
+    end
+  end
+
+  if count &gt; 0 then
+    tempTimer(
+      1.1,
+      function()
+        count = 0
+        fireShields()
+      end
+    )
+  end
+end
+
+function fireHull()
+  for weapon_id, weapon in pairs(sym.space.weapon) do
+  if not sym.space.targetshields then
+    if weapon.ready == "Yes" and shouldFireAtHull(weapon) then
+      if count &lt; 2 and weapon_id ~= sym.space.weapon.lastfired then
+        send('ship weapon fire ' .. weapon_id .. ' ' .. target)
+        sym.space.weapon.lastfired = weapon_id
+        count = count + 1
+      end
+    end
+   else
+     break
+  end
+  end
+
+  if count &gt; 0 then
+    tempTimer(
+      1.1,
+      function()
+        count = 0
+        fireHull()
+      end
+    )
+  end
+end
+
+function shouldFireAtShields(weapon)
+  return weapon.type == "EM" or weapon.type == "gravitic"
+end
+
+function shouldFireAtHull(weapon)
+  return weapon.type == "thermal" or weapon.type == "kinetic"
+end
+
+function fireWeapons()
+  local allShieldsDown = true
+
+  for _, weapon in pairs(sym.space.weapon) do
+    if weapon.ready == "Yes" then
+      if not shouldFireAtShields(weapon) and sym.space.targetshields then
+        allShieldsDown = false
+        break
+      end
+    end
+  end
+
+  if math.floor(gmcp.Char.Vitals.ship_cap / gmcp.Char.Vitals.ship_cap_max * 100) &gt;= 50 then
+    -- Above 50% capacitor: fire all shield weapons
+    if not allShieldsDown then
+      for weapon_id, weapon in pairs(sym.space.weapon) do
+        if weapon.ready == "Yes" and shouldFireAtShields(weapon) then
+          send('ship weapon fire ' .. weapon_id .. ' ' .. target)
+        end
+      end
+    elseif not sym.space.targetshields then
+      fireHull()
+    end
+  else
+    -- Below 50% capacitor: fire in sequence
+    if not allShieldsDown then
+      fireShields()
+    elseif not sym.space.targetshields then
+      fireHull()
+    end
+  end
+end</script>
+				<eventHandlerList />
+			</Script>
+		</ScriptGroup>
+		<ScriptGroup isActive="yes" isFolder="yes">
+			<name>SPT</name>
+			<packageName></packageName>
+			<script></script>
+			<eventHandlerList />
+			<Script isActive="yes" isFolder="no">
+				<name>SPT Settings Functions</name>
+				<packageName></packageName>
+				<script>function spt_loadSettings()
+	--If already loaded, then ignore.
+	if spt then return false end
+  
+	local sep
+  local homeDir = getMudletHomeDir()
+  
+  if string.char(homeDir:byte()) == "/" then
+    sep = "/"
+  else
+    sep = "\\"
+  end
+  
+	local file_loc = homeDir..sep.."sptDB"
+
+	--If file does not exist, then ignore.
+	if not io.exists(file_loc) then return false end
+
+	spt = {}
+	table.load(file_loc, spt)
+
+	spt_echo("Name database loaded successfully.\n")
+	spt_loadHighlights()
+end
+
+function spt_saveSettings()
+	--Save the database, to persist through restarts.
+	local sep
+  local homeDir = getMudletHomeDir()
+  
+  if string.char(homeDir:byte()) == "/" then
+    sep = "/"
+  else
+    sep = "\\"
+  end
+	local file_loc = homeDir..sep.."sptDB"
+
+	table.save(file_loc, spt)
+  echo("\n")
+	spt_echo("Name database successfully saved.\n")
+end
+
+function spt_install()
+	--Simple function to initialise the DB.
+	spt = {}
+	spt = {
+		installed = true,
+		players = {},
+		highlightNames = true,
+		highlighting = {
+      Amaian = "dark_turquoise",
+      Decheeran = "OliveDrab",
+      Elgan = "navajo_white",
+      Human = "gold",
+      Jin = "medium_orchid",
+      Krona = "RosyBrown",
+      Nathel = "thistle",
+      Nusriza = "LightBlue",
+      Rynari = "yellow_green",
+      Shen = "LightPink",
+      Tukkav = "peru",
+      Whoorn = "RoyalBlue",
+      Bushraki = "firebrick",
+      Belaul = 'khaki',
+      
+      Beast = "SteelBlue",
+      Engineer = "yellow",
+      Fury = "DarkOrange",
+      Nanoseer = "DarkSlateBlue",
+      Scoundrel = "LightCoral",
+      
+			Celestine = "DodgerBlue",
+			Scatterhome = "sienna",
+			Song = "purple",
+			Rogue = "khaki",
+      Hidden = "DimGrey",
+      Enemy = "gold"	
+		},
+	}
+
+	spt_echo("Name database installed successfully.\n")
+	spt_clearHighlights()
+	spt_saveSettings()
+	--Save on install, as a failsafe.
+  spt_apiCheck()
+end
+
+registerAnonymousEventHandler("sysConnectionEvent", "spt_loadSettings")
+registerAnonymousEventHandler("sysDisconnectionEvent", "spt_saveSettings")
+registerAnonymousEventHandler("sysExitEvent", "spt_saveSettings", true)</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>SPT Information Grabber</name>
+				<packageName></packageName>
+				<script>function spt_download(person)
+  if person:match("masked") then return end
+	assert(person)
+	local person = string.trim(person:title())
+	local path = getMudletHomeDir().."/SPTData"
+
+	if not lfs.attributes(path) then
+		--We'll need a folder to store downloaded data. Don't worry, it won't cause issues.
+		lfs.mkdir(path)
+		spt_echo("Created folder to store downloaded information at: "..path)
+	end
+	
+	downloadFile(path .. "/" .. person .. ".json", "http://api.starmourn.com/characters/" .. person .. ".json")
+
+end</script>
+				<eventHandlerList />
+				<Script isActive="yes" isFolder="no">
+					<name>spt_gotInfo</name>
+					<packageName></packageName>
+					<script>function spt_gotInfo(_, filepath)
+	--Don't open if not to do with SPT.
+	if not filepath:find("SPT", 1, true) then return end
+    local f, s = io.open(filepath)
+    if f then s = f:read("*l"); io.close(f) end
+
+	-- didn't get JSON data? 
+	if s:find("Internal error", 1, true) or s:find("DOCTYPE html PUBLIC", 1, true) then
+		cecho("\n&lt;red&gt;Data Acquisition Failed!") 
+		return 
+	end
+
+	local t = yajl.to_value(s)
+	local factions = {"Celestine", "Scatterhome", "Song", "Rogue", "Hidden", "Enemy"}
+	local name = t.name
+	local fullname = t.fullname
+	local level = t.level
+	local class = t.class
+  local race = t.race
+  local age = t.age
+  local captaincy = t.captaincy
+	local explorer = t.explorer
+	local faction = t.faction
+  local lawless = false
+  local bountyHunter = false
+  local retired = false
+
+	spt.players[name] = {
+		name = name,
+		fullname = fullname,
+		level = level,
+		class = class,
+		race = race,
+    age = age,
+    captaincy = captaincy,
+    explorer = explorer,
+    faction = faction,
+    lawless = false,
+    bountyHunter = false,
+    retired = false
+	}
+	if level:find("Hidden") then
+		spt.players[name].level = "Hidden"
+	end
+  if class:find("Hidden") then
+    spt.players[name].class = "Hidden"
+  end
+  if race:find("Hidden") then
+    spt.players[name].class = "Hidden"
+  end
+  if age:find("Hidden") then
+    spt.players[name].age = "Hidden"
+  end
+  if captaincy:find("Hidden") then
+    spt.players[name].captaincy = "Hidden"
+  end
+  if explorer:find("Hidden") then
+    spt.players[name].explorer = "Hidden"
+  end
+	if faction:find("Hidden") then
+		spt.players[name].faction = "Hidden"
+	elseif faction:find("N/A") then
+		spt.players[name].faction = "Rogue"
+	else
+		spt.players[name].faction = faction:title()
+	end
+  
+  if etcs and etcs.pvp.target == name then
+    spt.players[name].faction = "Enemy"
+  end
+  os.remove(filepath)
+	if honoursPerson ~= nil then 
+		send("honours "..honoursPerson)
+	else
+		raiseEvent("SPT Check Highlight", t.name)
+	end
+end</script>
+					<eventHandlerList>
+						<string>sysDownloadDone</string>
+					</eventHandlerList>
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>spt_downloadFailed</name>
+					<packageName></packageName>
+					<script>function spt_downloadFailed(_, filepath)
+  echo("\n")
+	spt_echo("Error downloading information.\n")
+	
+	if filepath:match("server replied: Not Found") then
+		local person = filepath:match("/(%a+).json")
+		spt_echo("This person does not exist: " .. person.."\n")
+		spt_deletePerson(person)
+	else
+		spt_echo("Unknown error while downloading: " .. filepath)
+	end
+
+end</script>
+					<eventHandlerList>
+						<string>sysDownloadError</string>
+					</eventHandlerList>
+				</Script>
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>SPT Download Name</name>
+				<packageName></packageName>
+				<script>function spt_getInfo(names)
+	--Parse list to see who isn't tracked.
+	for _, name in pairs(names) do
+		if not spt_exists(name) then
+			spt_download(name)
+		end
+	end
+	spt_echo("Database has been fully updated, thank you.")
+end</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>SPT API</name>
+				<packageName></packageName>
+				<script>function spt_echo(text)
+	cecho("&lt;DimGrey&gt;(&lt;NavajoWhite&gt;SPT&lt;DimGrey&gt;): &lt;LightSkyBlue&gt;"..text)
+end
+
+function spt_exists(name)
+	if not spt.players[name] then
+		return false
+	else
+		return true
+	end
+end
+
+function spt_isCelestine(name)
+	if spt_exists(name) then
+		return (spt.players[name].faction == "Celestine" and true or false)
+	else
+		return false
+	end
+end
+
+function spt_isScatterhome(name)
+	if spt_exists(name) then
+		return (spt.players[name].faction == "Scatterhome" and true or false)
+	else
+		return false
+	end
+end
+
+function spt_isSong(name)
+	if spt_exists(name) then
+		return (spt.players[name].faction == "Song" and true or false)
+	else
+		return false
+	end
+end
+
+function spt_isRogue(name)
+	if spt_exists(name) then
+		return (spt.players[name].faction == "Rogue" and true or false)
+	else
+		return false
+	end
+end
+
+function spt_getFaction(name)
+	if spt_exists(name) then
+		return spt.players[name].faction
+	else
+		return "Unknown"
+	end
+end
+
+function spt_getClass(name)
+	if spt_exists(name) then
+		return spt.players[name].class
+	else
+		return "Unknown"
+	end
+end
+
+function spt_deletePerson(name)
+	if spt_exists(name) then
+		spt.players[name] = nil
+		--If any highlight available, then clear it.
+		if spt.highlightTriggers and spt.highlightTriggers[name] then
+			killTrigger(spt.highlightTriggers[name])
+		end
+	end
+end</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>SPT Highlighting</name>
+				<packageName></packageName>
+				<script>function spt_clearHighlights()
+	if not spt.highlightTriggers or not next(spt.highlightTriggers) then return end
+
+  	local killTrigger = killTrigger
+  	for k,v in pairs(spt.highlightTriggers) do
+    	killTrigger(v)
+  	end
+
+  	spt.highlightTriggers = {}
+end
+
+function spt_loadHighlights()
+	spt.highlightTriggers = spt.highlightTriggers or {}
+	collectgarbage("stop")
+
+	spt_clearHighlights()
+
+	if spt.highlightNames then
+		for index, person in pairs(spt.players) do
+			spt_highlightName(person.name, person.faction)
+		end
+	end
+
+	collectgarbage()
+end
+
+function spt_addHighlight(_, name)
+
+	if not spt.highlightNames then return end	
+	if not name then return end
+	if not spt.players[name] then return end
+
+	spt_highlightName(spt.players[name].name, spt.players[name].faction)
+end
+
+
+function spt_updateHighlights(faction, colour)
+
+	spt.highlighting[faction] = colour
+	
+  local killTrigger = killTrigger
+  for name, trig in pairs(spt.highlightTriggers) do
+  	if spt.players[name].faction == faction then
+      	killTrigger(trig)
+  		if spt.highlightNames then
+  			spt_highlightName(spt.players[name].name, spt.players[name].faction)
+  		end
+		end
+  end
+end
+
+
+function spt_highlightName(who, faction)
+	--If any highlight available, then clear it.
+	if spt.highlightTriggers and spt.highlightTriggers[who] then
+		killTrigger(spt.highlightTriggers[who])
+	end
+	--Get the necessary colour.
+	colour = spt.highlighting[faction]
+
+	spt.highlightTriggers = spt.highlightTriggers or {}
+	spt.highlightTriggers[who] = tempTrigger(who, ([[spt_highlight("%s", %s)]]):format(who, (colour and '"' .. colour .. '"' or "false")))
+end
+
+function spt_highlight(name, colour)
+
+  local c, k = 1, 1
+
+  while k &gt; 0 do
+    k = line:find(name, k)
+    if k == nil then return end
+    c = c + 1
+
+    if k == line:find("%f[%a]"..name.."%f[%A]", k) then
+      if selectString(name, c-1) &gt; -1 then
+        if colour then fg(colour) end
+        resetFormat()
+      else return end
+    end
+
+    k = k + 1
+  end
+end
+registerAnonymousEventHandler("SPT Check Highlight", "spt_addHighlight")
+</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>SPT Honors Check</name>
+				<packageName></packageName>
+				<script>function spt_honorsTablePopulate()
+  honorsTable = {}
+  for k,v in pairs(spt.players) do
+    table.insert(honorsTable, spt.players[k].name)
+  end
+  spt_honorsCheck(honorsTable)
+end
+
+function spt_honorsCheck(honorsTable)
+  if table.is_empty(honorsTable) then spt_echo("Auto honouring everyone finished!\n") return end
+  enableTrigger("Honors Gag")
+  honoursPerson = honorsTable[1]
+  send("honors "..honorsTable[1])
+  table.remove(honorsTable, 1)
+  tempTimer(1.5+getNetworkLatency(), [[spt_honorsCheck(honorsTable)]])
+end
+</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>STP API Check</name>
+				<packageName></packageName>
+				<script>function spt_apiCheck()
+  getHTTP("https://api.starmourn.com/characters.json", {["Content-Type"] = "application/json"})
+end</script>
+				<eventHandlerList />
+				<Script isActive="yes" isFolder="no">
+					<name>spt_httpGetDone</name>
+					<packageName></packageName>
+					<script>function spt_httpGetDone(_, url, body)
+  apiOnlineFound = {}
+  local t = yajl.to_value(body)
+  for k, v in pairs(t.characters) do
+    table.insert(apiOnlineFound, v.name)
+    spt_download(v.name)
+  end
+  raiseEvent("spt_httpGetDone_Done")
+end</script>
+					<eventHandlerList>
+						<string>sysGetHttpDone</string>
+					</eventHandlerList>
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>spt_httpGetDone_Done</name>
+					<packageName></packageName>
+					<script>function spt_httpGetDone_Done()
+  if parsingQW then
+    cecho("&lt;spt_purple&gt;-- &lt;spt_blue&gt;Users connected to the commsphere &lt;spt_purple&gt;------------------------------------------\n   ")
+    for k, v in pairs(apiOnlineFound) do
+      if k == #apiOnlineFound then
+        cecho("and &lt;"..spt.highlighting[spt.players[v].faction].."&gt;"..v)
+      else
+        cecho("&lt;"..spt.highlighting[spt.players[v].faction].."&gt;"..v.."&lt;ansi_white&gt;, ")
+      end
+    end
+    cecho("\n&lt;spt_purple&gt;------------------------------------------------------------------- &lt;spt_blue&gt;Total: "..#apiOnlineFound.." &lt;spt_purple&gt;--")
+    parsingQW = false
+    send(" ")
+  end
+end</script>
+					<eventHandlerList>
+						<string>spt_httpGetDone_Done</string>
+					</eventHandlerList>
+				</Script>
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>SPT Colors</name>
+				<packageName></packageName>
+				<script>color_table["spt_purple"] = {102, 0, 153}
+color_table["spt_blue"] = {0, 153, 204}</script>
+				<eventHandlerList />
+			</Script>
+		</ScriptGroup>
+		<ScriptGroup isActive="yes" isFolder="yes">
+			<name>hunter</name>
+			<packageName></packageName>
+			<script>sym.hunter = sym.hunter or {}
+sym.hunter.flags = sym.hunter.flags or {}
+sym.hunter.runner = sym.hunter.runner or {}
+sym.loadtable('hunter.ignore')
+sym.loadtable('hunter.exceptions')</script>
+			<eventHandlerList />
+			<Script isActive="yes" isFolder="no">
+				<name>core</name>
+				<packageName></packageName>
+				<script>sym.hunter.send =
+  function(cmd)
+    if debug.traceback():find('Trigger', 1, true) then
+      decho(' &lt;51,0,255&gt;(&lt;242,234,233&gt;' .. cmd .. '&lt;51,0,255&gt;)')
+    end
+    send(cmd, false)
+  end
+sym.hunter.triggy =
+  function(class)
+    class = class:lower()
+    local clist = {'b.e.a.s.t.', 'scoundrel', 'nanoseer', 'engineer', 'fury'}
+    for _, c in ipairs(clist) do
+      (c == class and enableTrigger or disableTrigger)('oh-' .. c)
+    end
+  end
+sym.hunter.setignore =
+  function(name)
+    sym.hunter.ignore[name] = not sym.hunter.ignore[name]
+    -- and because my ocd can't handle it
+    if not sym.hunter.ignore[name] then
+      sym.hunter.ignore[name] = nil
+    end
+    sym.savetable('hunter.ignore')
+    sym.ui.update_room()
+  end
+sym.hunter.setexception =
+  function(name)
+    sym.hunter.exceptions[name] = not sym.hunter.exceptions[name]
+    -- it's actually necessary here, though
+    if not sym.hunter.exceptions[name] then
+      sym.hunter.exceptions[name] = nil
+    end
+    sym.savetable('hunter.exceptions')
+    sym.ui.update_room()
+  end
+sym.hunter.checktarget =
+  function()
+    local area = gmcp.Room.Info.area
+    local prios = sym.hunter.priorities[area]
+    local ignore = sym.hunter.ignore
+    local exceptions = table.keys(sym.hunter.exceptions)
+    local mobs = {}
+    table.foreach(
+      sym.ui.roommobs,
+      function(i, mob)
+        if
+          not mob.attrib:find('x', 1, true) and
+          (not mob.name:find('[A-Z]') or table.contains(exceptions, mob.name)) and
+          not ignore[mob.name]
+        then
+          mobs[mob.name] = mob
+        end
+      end
+    )
+    if prios then
+      for _, mob in ipairs(prios) do
+        if mobs[mob] then
+          return mobs[mob]
+        end
+      end
+    end
+    if next(mobs) then
+      return select(2, next(mobs))
+    end
+    return false
+  end
+sym.pvp.triggy =
+  function(class)
+    class = class:lower()
+    local clist = {'b.e.a.s.t.', 'scoundrel', 'nanoseer', 'engineer', 'fury'}
+    for _, c in ipairs(clist) do
+      (c == class and enableTrigger or disableTrigger)('op-' .. c)
+    end
+    for _, c in ipairs(clist) do
+      (c == class and enableAlias or disableAlias)('a-' .. c)
+    end
+  end
+function checkSystems()
+  local vitals = gmcp.Char.Vitals
+  local sym_ww = (vitals.ww == "1" and true or false)
+  local efficacy =
+    {
+      "wetwiring_efficacy",
+      "mind_efficacy",
+      "muscular_efficacy",
+      "internal_efficacy",
+      "sensory_efficacy",
+    }
+  local systems = {"wetwiring", "mind", "muscular", "internal", "sensory"}
+  if not sym_ww then
+    return
+  end
+  for _, system in pairs(systems) do
+    local value = math.floor(tonumber(vitals[system]))
+    local evalue = tonumber(vitals[efficacy[_]])
+    if value &lt;= 92.5 and evalue &gt;= 85 then
+      send("ww mend " .. system, false)
+      break
+    end
+  end
+end</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>system</name>
+				<packageName></packageName>
+				<script>sym.hunter.system = {
+  start = function()
+    enableTrigger('hunting balance')
+
+    sym.setmodule('Hunting', true)
+
+    sym.hunter.triggy(gmcp.Char.Status.class)
+    sym.pvp.triggy(gmcp.Char.Status.class)
+
+    if not debug.traceback():find('Trigger', 1, true) then
+      send('look', false)
+    end
+  end,
+  stop = function()
+    disableTrigger('hunting balance')
+
+    sym.setmodule('Hunting', false)
+  end,
+}</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>reset</name>
+				<packageName></packageName>
+				<script>sym.hunter.reset = {
+
+  ['B.E.A.S.T.'] = function()
+    sym.hunter.flags.backhand = false
+    sym.pvp.flags.blazingstacks = 0
+    sym.pvp.flags.burns = 0
+  end,
+
+  ['Scoundrel'] = function()
+  end,
+
+  ['Nanoseer'] = function()
+    sym.hunter.flags.frozen = false
+    sym.pvp.flags.freezestacks = 0
+    sym.pvp.flags.multiswarm = false
+    sym.hunter.flags.multistrike = false
+    sym.pvp.flags.stacksNeeded = 10
+    sym.hunter.flags.frozen = false
+    sym.pvp.flags.sensaff = 0
+  end,
+
+  ['Engineer'] = function()
+  sym.pvp.currentstatic = 0
+  end,
+
+  ['Fury'] = function()
+  end
+
+}</script>
+				<eventHandlerList />
+			</Script>
+			<ScriptGroup isActive="yes" isFolder="yes">
+				<name>class</name>
+				<packageName></packageName>
+				<script>sym.hunter.class = sym.hunter.class or {}</script>
+				<eventHandlerList />
+				<Script isActive="yes" isFolder="no">
+					<name>b.e.a.s.t.</name>
+					<packageName></packageName>
+					<script>sym.hunter.class['B.E.A.S.T.'] = function()
+  local target = sym.target
+  if sym.hunter.flags.channeling then
+      if tonumber(gmcp.Char.Vitals.pl) &lt; 100 then
+        sym.hunter.send('mwp netlaunch ' .. target)
+      else
+        sym.hunter.send('plasma flash ' .. target)
+      end
+  else
+  for key in pairs(mmp.defs.current) do
+    if string.find(key, "contingency") then
+      sym.hunter.flags.contingency = true
+      break
+    else
+    sym.hunter.flags.contingency = false
+    end
+  end
+    if not sym.hunter.flags.contingency then
+     sym.hunter.send('contingency')
+    end
+  if not sym.hunter.flags.support and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 70 then
+    sym.hunter.send('suit support')
+  elseif not sym.hunter.flags.dualshot and not sym.hunter.flags.rails then
+    sym.hunter.send('mwp dualshot '..target..' headshot headshot')
+      if sym.hunter.flags.overclock then
+        sym.hunter.send('suit overclock')
+      end
+  elseif sym.hunter.bot then
+    if not sym.hunter.flags.routine then
+      sym.hunter.send('suit routine ' .. target .. ' pulse pulse pulse')
+    else
+      sym.hunter.send('suit pulse')
+    end
+
+-- burn bashing: better early game
+--  elseif tonumber(gmcp.Char.Vitals.pl) &gt; 100 then
+--    if sym.hunter.flags.nozzle == "wide" then
+--      sym.hunter.send('plasma burn '..target)
+--        if sym.hunter.flags.overclock then
+--          sym.hunter.send('suit overclock')
+--        end
+--    else
+--      sym.hunter.send('nozzle wide')
+--    end
+--  else
+--    sym.hunter.send('armvice '..target)
+
+-- wallop bashing (better endgame)
+    else
+      sym.hunter.send('mwp wallop '..target)
+      if sym.hunter.flags.overclock then
+        sym.hunter.send('suit overclock')
+      end
+
+    end
+  end
+end</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>scoundrel</name>
+					<packageName></packageName>
+					<script>sym.hunter.class['Scoundrel'] = function()
+  local target = sym.target
+  local bullets = tonumber(gmcp.Char.Vitals.bl)
+      if sym.hunter.flags.channeling and bullets &gt; 0 then
+      sym.hunter.send('gun pointblank '..target)
+      elseif sym.hunter.flags.channeling and bullets == 0 then
+      sym.hunter.send('guile pocketsand '..target)
+    else
+  if not sym.hunter.flags.stimmed and sym.haveskill('Stim', 'Guile') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
+    sym.hunter.send('guile stim')
+
+  elseif bullets == 0 then
+    if sym.haveskill ('Fling', 'Improvisation') then
+      send("switch weakening random")
+      if sym.hunter.bot then
+        sym.hunter.send('ied fling shrapnel zapper at '..target)
+      else
+        sym.hunter.send('ied fling shrapnel ripper at '..target)
+      end
+--      sym.hunter.send('guile suckerpunch '..target)
+    elseif sym.haveskill ('Pocketsand', 'Guile') then
+      sym.hunter.send('guile pocketsand '..target)
+    elseif sym.haveskill ('Spin', 'Gunslinging') then
+      sym.hunter.send('gun spin '..target)
+    else
+      sym.hunter.send('gun quickload')
+    end
+
+  elseif incover and not sym.pvp.flags.trigger then
+    send('trigger ripper shrapnel')
+  elseif incover and not sym.pvp.flags.multibomb then
+    send('multibomb ripper shrapnel')
+
+
+  elseif not sym.hunter.flags.ambushed and sym.haveskill('Ambush', 'Gunslinging') then
+      if sym.hunter.bot then sym.hunter.send('gun switch arcing') else sym.hunter.send('gun switch combusting') end
+    sym.hunter.send('gun ambush '..target)
+      if not caneject then send('gun eject') end
+
+--  elseif not sym.hunter.flags.rapidfire and sym.haveskill('Rapidfire', 'Gunslinging') and bullets &gt;= 2 then
+--    sym.hunter.send('gun rapidfire '..target)
+--    if not caneject then send('gun eject') end
+  else
+      if sym.hunter.bot then sym.hunter.send('gun switch arcing') else sym.hunter.send('gun switch combusting') end
+    sym.hunter.send('gun crackshot '..target)
+-- sym.hunter.send('guile haymaker '..target)
+      if not caneject then send('gun eject') end
+    end
+  end
+end</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>nanoseer</name>
+					<packageName></packageName>
+					<script>sym.hunter.class['Nanoseer'] =
+  function(target)
+    if sym.hunter.flags.channeling then
+      sym.hunter.send('nano eyestrike')
+    else
+      if not sym.hunter.flags.embraced and sym.haveskill('Embrace', 'Voidism') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
+        sym.hunter.send('void embrace')
+      elseif #sym.ui.roommobs &gt; 1 and not sym.hunter.flags.speedup and not sym.hunter.flags.speeduproom then
+        sym.hunter.send('oblivion speedup')
+      elseif sym.hunter.bot and tonumber(gmcp.Char.Vitals.nn) &gt; 70 then
+      expandAlias('frenzy')      
+      sym.hunter.send('nano zap '..target)
+--      elseif tonumber(gmcp.Char.Vitals.nn) &gt; 50 then
+--      expandAlias('frenzy')      
+--      sym.hunter.send('nano swarm '..target) -- for techcraft builds 
+      else 
+        expandAlias('frenzy')
+        sym.hunter.send('void freeze ' .. target) -- for psyche builds
+      end
+    end
+  end
+  
+
+</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="no" isFolder="no">
+					<name>engineer</name>
+					<packageName></packageName>
+					<script>sym.hunter.class['Engineer'] = function()
+  local target = sym.target
+  local sym_name = gmcp.Char.Status.name
+  if sym.hunter.flags.channeling then
+      sym.hunter.send('gadget shock '..target)
+      send('info here')
+  else
+    if not sym.hunter.flags.stimjected and not sym.hunter.flags.autoheal and sym.haveskill('Stimjector', 'Gadgets') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
+      sym.hunter.send('stimjector ' .. sym_name)
+    elseif not sym.hunter.flags.turretpower then
+      sym.hunter.send('turret qpcboost')
+    elseif tonumber(gmcp.Char.Vitals.pt) &lt; 36 and not sym.hunter.flags.airdrop and sym.haveskill('Airdrop', 'Bots')then
+      send('airdrop')
+-- remove the commented out code below for lower level bashing
+
+
+--  elseif not sym.hunter.flags.repeated and sym.haveskill('Repeat', 'Bots') and tonumber(string.match(gmcp.IRE.Target.Info.hpperc, '%d+')) &gt; 75 then
+--    sym.hunter.send('bot repeat claw '..target)
+--  elseif not sym.hunter.flags.harassed and sym.haveskill('Harass', 'Bots') then
+--    sym.hunter.send('bot harass '..target)
+--  elseif sym.hunter.flags.repeating and sym.haveskill('Shock', 'Gadgets') then
+--    sym.hunter.send('gadget shock '..target)
+    else
+      --sym.hunter.send('bot disrupt '..target)
+      --sym.hunter.send('bot claw '..target)
+  if not sym.hunter.flags.focused then
+    sym.hunter.send('turret focus '..target)
+    send('cq')
+  elseif not sym.hunter.flags.controlling then
+    sym.hunter.send('turret control')
+     send('cq')
+    end
+    end
+  end
+end</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>engineer</name>
+					<packageName></packageName>
+					<script>sym.hunter.class['Engineer'] = function()
+  local target = sym.target
+  local sym_name = gmcp.Char.Status.name
+  if sym.hunter.flags.channeling then
+      sym.hunter.send('gadget shock '..target)
+  else
+    if not sym.hunter.flags.stimjected and not sym.hunter.flags.autoheal and sym.haveskill('Stimjector', 'Gadgets') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
+      sym.hunter.send('stimjector ' .. sym_name)
+    elseif not sym.hunter.flags.turretpower then
+      sym.hunter.send('turret qpcboost')
+    elseif tonumber(gmcp.Char.Vitals.pt) &lt; 36 and not sym.hunter.flags.airdrop and sym.haveskill('Airdrop', 'Bots')then
+      send('airdrop')
+-- remove the commented out code below for lower level bashing
+--  elseif not sym.hunter.flags.repeated and sym.haveskill('Repeat', 'Bots') and tonumber(string.match(gmcp.IRE.Target.Info.hpperc, '%d+')) &gt; 75 then
+--    sym.hunter.send('bot repeat claw '..target)
+--  elseif not sym.hunter.flags.harassed and sym.haveskill('Harass', 'Bots') then
+--    sym.hunter.send('bot harass '..target)
+--  elseif sym.hunter.flags.repeating and sym.haveskill('Shock', 'Gadgets') then
+--    sym.hunter.send('gadget shock '..target)
+    elseif sym.hunter.bot then
+      sym.hunter.send('bot pulse '..target)
+    else
+--      if string.find(gmcp.Room.Info.area, 'Vihana') then
+--      sym.hunter.send('bot claw '..target)
+--      else
+      sym.hunter.send('bot disrupt '..target)
+--      end
+    end
+  end
+end</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>fury</name>
+					<packageName></packageName>
+					<script>sym.hunter.class['Fury'] = function()
+  local target = sym.target
+  local stance = gmcp.Char.Vitals.st:lower()
+  local rage = tonumber(gmcp.Char.Vitals.rg)
+    if sym.hunter.flags.channeling then
+      sym.hunter.send('fever')
+    else
+--if not sym.hunter.flags.suffused and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
+--  sym.hunter.send("suffuse")
+-- elseif sym.haveskill('Burn', 'Fulmination') then
+--  sym.hunter.send("kith burn " .. target)
+-- else
+--   sym.hunter.send("kill " .. target)
+--   end
+--end
+        
+-- for later when you have all yours skills, one way to do a bashing route for fury
+  
+     if
+        not sym.hunter.flags.suffused and
+        ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
+        sym.hunter.send("suffuse")
+      elseif sym.hunter.flags.unstoppable == true and sym.hunter.flags.overpower == false then
+        local to_combo =
+          {
+            ['symmetry'] = 'combo gutrend overpower',
+            ['flare'] = 'combo wound overpower',
+            ['eruption'] = 'combo rupture overpower',
+          }
+        sym.hunter.send(to_combo[stance] .. ' ' .. target)
+      else
+        if sym.hunter.flags.unstoppable == true then
+          local to_combo =
+            {
+              ['symmetry'] = 'combo gutrend slice',
+              ['flare'] = 'combo wound slice',
+              ['eruption'] = 'combo rupture slice',
+            }
+          sym.hunter.send(to_combo[stance] .. ' ' .. target)
+        else
+          if sym.hunter.flags.unstoppableready == true then
+            local to_combo =
+              {
+                ['symmetry'] = 'combo gutrend unstoppable',
+                ['flare'] = 'combo wound unstoppable',
+                ['eruption'] = 'combo hypertension unstoppable',
+              }
+            sym.hunter.send(to_combo[stance] .. ' ' .. target)
+         else
+            if not sym.hunter.flags.berserk and rage &gt; 10 then
+              local to_combo =
+               {
+                 ['symmetry'] = 'combo gutrend berserk',
+                  ['flare'] = 'combo wound deepstrike',
+                  ['eruption'] = 'combo rupture berserk',
+                }
+             sym.hunter.send(to_combo[stance] .. ' ' .. target)
+            else
+              local to_combo =
+                {
+                 ['symmetry'] = 'combo gutrend flyinglash',
+                 ['flare'] = 'combo wound deepstrike',
+                  ['eruption'] = 'combo rupture flyinglash',
+               }
+            sym.hunter.send(to_combo[stance] .. ' ' .. target)
+           end
+         end
+      end
+      end
+end
+end</script>
+					<eventHandlerList />
+				</Script>
+			</ScriptGroup>
+			<ScriptGroup isActive="yes" isFolder="yes">
+				<name>priorities</name>
+				<packageName></packageName>
+				<script>sym.hunter.priorities = sym.hunter.priorities or {}
+sym.hunter.mechanical = sym.hunter.mechanical or {}</script>
+				<eventHandlerList />
+				<Script isActive="yes" isFolder="no">
+					<name>locorin swamp</name>
+					<packageName></packageName>
+					<script>sym.hunter.priorities['The Locorin Swamp'] = {
+  'a blacktooth coroxodon',
+  'a ruby-plumed eskama',
+  'a mossy shellback',
+  'a Grethen Silkmoth'
+}</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>golpur desert</name>
+					<packageName></packageName>
+					<script>sym.hunter.priorities['Golpur Desert'] = {
+  'an enormous drakkafly',
+  'a flat balkrab',
+  'a giant black tarrak beetle'
+}</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>exile's beach</name>
+					<packageName></packageName>
+					<script>sym.hunter.priorities['Exile\'s Beach'] = {
+  'a tentacle-finned hookmaw',
+  'an algae-covered calciburr',
+  'a wounded DDC volunteer',
+  'a slow-moving hunk of living coral'
+}</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>anemoi desert</name>
+					<packageName></packageName>
+					<script>sym.hunter.priorities['The Anemoi Desert, on Delphi'] = {
+    'a rabid cania',
+    'a ravenous tigrid',
+    'a carnivorous black eagle',
+    'a sly cania',
+    'a caliginous eagle',
+    'a brown-scaled tigrid'
+  }</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>ixsei desert</name>
+					<packageName></packageName>
+					<script>sym.hunter.priorities['The Ixsei Desert'] = {
+  'a crystal-clawed rock giant',
+  'a female Selassian Viper',
+  'a male Selassian Viper',
+  'a female Selassian Venom',
+  'a male Selassian Venom',
+  'a female Selassian Ophidian',
+  'a male Selassian Ophidian',
+  'a salt-crusted quartz creeper',
+  'a female Selassian Neonate',
+  'a male Selassian Neonate'
+}</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>new dikamazi</name>
+					<packageName></packageName>
+					<script>sym.hunter.priorities['New Dikamazi'] = {
+    'the thrashing root of a cyborg leech orchid',
+    'a rampaging construction mech',
+    'a cyborg leech orchid',
+    'a dilapidated construction mech'
+  }</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>facility</name>
+					<packageName></packageName>
+					<script>sym.hunter.priorities['a Vihana facility'] = {
+  'a bulging metastatic slug',
+  'a misshapen Vihana reject',
+  'a two-headed, Vihanized zhubeast',
+  'an oily-skinned Vihana tracker',
+  'a grasping Vihana acquisitor'
+}</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>mechanical targets</name>
+					<packageName></packageName>
+					<script>sym.hunter.mechanical = {
+'a stationary sentry bot',
+'a well-armed security bot',
+'a rampaging construction mech',
+'a cyborg leech orchid',
+'an overgrown cyborg leech orchid',
+'a dilapidated construction mech',
+'a glitch-riddled security robot',
+'an aggressively malfunctioning drone',
+'a dirty recycling bot',
+'a maintenance bot'
+}
+</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>paperweight</name>
+					<packageName></packageName>
+					<script>sym.hunter.priorities['Paperweight'] = {
+  'an enormous frost salamander',
+  'a tiny frost salamander'
+}
+</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="no" isFolder="no">
+					<name>arrizuri quarry</name>
+					<packageName></packageName>
+					<script>sym.hunter.priorities['Arrizuri Quarry'] = {
+  'a ferocious atzaparaki'
+}</script>
+					<eventHandlerList />
+				</Script>
+			</ScriptGroup>
+			<ScriptGroup isActive="yes" isFolder="yes">
+				<name>runner</name>
+				<packageName></packageName>
+				<script></script>
+				<eventHandlerList />
+				<Script isActive="yes" isFolder="no">
+					<name>config</name>
+					<packageName></packageName>
+					<script>sym.hunter.runner.config = sym.hunter.runner.config or {}
+sym.hunter.runner.config.returnToStart = false
+sym.hunter.runner.config.calling = false
+sym.hunter.runner.config.party = 1</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>init</name>
+					<packageName></packageName>
+					<script>function sym.hunter.runner:init()
+	decho('&lt;0,128,128&gt;Genrunner mapping area from: &lt;128,128,0&gt;' .. getRoomAreaName(getRoomArea(gmcp.Room.Info.num))..'\n')
+	local rooms = getAreaRooms(getRoomArea(gmcp.Room.Info.num))
+	sym.hunter.runner.rooms = {}
+	sym.hunter.runner.reverse = {}
+	for _,vnum in pairs(rooms) do
+		if getPath(gmcp.Room.Info.num, vnum) then
+			sym.hunter.runner.rooms[vnum] = {}
+			local exits = getRoomExits(vnum)
+			for dir, toRoom in pairs(exits) do
+				sym.hunter.runner.rooms[vnum][toRoom] = {
+					dir = dir,
+				}
+			end
+		end
+	end
+	sym.hunter.runner.rooms[gmcp.Room.Info.num] = {}
+	local exits = getRoomExits(gmcp.Room.Info.num)
+	for dir, toRoom in pairs(exits) do
+		sym.hunter.runner.rooms[gmcp.Room.Info.num][toRoom] = {
+			dir = dir,
+		}
+	end
+	sym.hunter.runner.roomsLeft = {}
+	sym.hunter.runner.startRoom = gmcp.Room.Info.num
+	for vnum, exits in pairs(sym.hunter.runner.rooms) do
+		if vnum ~= sym.hunter.runner.startRoom then
+			sym.hunter.runner.roomsLeft[vnum] = true
+		end
+	end
+
+	sym.hunter.runner.walkingTo = gmcp.Room.Info.num
+
+	decho('&lt;128,128,0&gt;'..table.size(sym.hunter.runner.roomsLeft)..'&lt;0,128,128&gt; rooms mapped!\n')
+end</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>start</name>
+					<packageName></packageName>
+					<script>function sym.hunter.runner:start()
+	sym.hunter.runner.enabled = true
+  sym.hunter.system.start()
+  send("collectibles activate 11")
+end</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>abort</name>
+					<packageName></packageName>
+					<script>function sym.hunter.runner:abort()
+	mmp.stop()
+	sym.hunter.runner.walking = false
+	sym.hunter.runner.rooms = {}
+	sym.hunter.runner.walkingTo = 0
+	sym.hunter.runner.backtracking = false
+	sym.hunter.runner.enabled = false
+  sym.hunter.system.stop()
+	if sym.hunter.runner.config.returnToStart then
+		decho("&lt;0,128,128&gt;Returning you to your starting room!\n")
+    expandAlias('goto ' .. sym.hunter.runner.startRoom)
+	end
+end</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>room checks</name>
+					<packageName></packageName>
+					<script>function sym.hunter.checkroom()
+  if not sym.hunter.nextroom() then
+    sym.hunter.previousroom()
+  end
+end
+
+function sym.hunter.nextroom()
+	if not sym.hunter.runner.enabled then return false end
+
+	if sym.hunter.runner.walkingTo ~= gmcp.Room.Info.num then return false end
+
+	for vnum, roomInfo in pairs(sym.hunter.runner.rooms[gmcp.Room.Info.num]) do
+		if sym.hunter.runner.roomsLeft[vnum] then
+			sym.hunter.runner.walkingTo = vnum
+			table.insert(sym.hunter.runner.reverse, gmcp.Room.Info.num)
+      expandAlias('goto ' .. vnum)
+			return true
+		end
+	end
+
+  return false
+end
+
+function sym.hunter.previousroom()
+	sym.hunter.runner.backtracking = true
+	if #sym.hunter.runner.reverse &gt; 0 then
+		sym.hunter.runner.walkingTo = table.remove(sym.hunter.runner.reverse)
+		expandAlias('goto '..sym.hunter.runner.walkingTo)
+	else
+		sym.hunter.runner.enabled = false
+    sym.hunter.system.stop()
+		decho('&lt;0,128,128&gt;Hunting completed!\n')
+    local name = gmcp.Char.Status.name
+    if name == "Jaidyn" then
+      sym.hunter.runner:init()
+      sym.hunter.runner:start()
+    end
+	end
+end
+
+sym.registerevent('runner check', 'empty_room', 'sym.hunter.checkroom')</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>movement</name>
+					<packageName></packageName>
+					<script>function sym.hunter.movement()
+  if not sym.checkmodule('Hunting') then return end
+  if sym.hunter.runner.enabled then
+    if sym.hunter.runner.enabled and gmcp.Room.Info.num == sym.hunter.runner.walkingTo then
+      sym.hunter.runner.roomsLeft[gmcp.Room.Info.num] = nil
+    end
+  end
+  if sym.hunter.runner.moving_timer then killTimer(sym.hunter.runner.moving_timer) end
+  sym.hunter.runner.moving_timer = tempTimer(0.5 + getNetworkLatency(), function()
+    if #gmcp.Room.Players &gt; sym.hunter.runner.config.party then
+      decho('\n&lt;0,128,128&gt;Skipping room. Another player is here! &lt;128,128,0&gt;'..#gmcp.Room.Players..'\n')
+      raiseEvent('empty_room')
+    elseif not room_updated then
+      timeframe('room_updated', 0, 0.5)
+      raiseEvent('room_updated')
+    end
+  end)
+end
+
+sym.registerevent('runner movement', 'gmcp.Room.Info', 'sym.hunter.movement')</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>targeting</name>
+					<packageName></packageName>
+					<script>function sym.hunter.targeting()
+  if sym.hunter.runner.enabled and sym.hunter.runner.walkingTo ~= gmcp.Room.Info.num then
+    return false
+  end
+
+  local mob = sym.hunter.checktarget()
+
+  if mob then
+    local target = gmcp.Char.Status.target:match('%d+')
+    
+    if target and mob.id == target then return end
+    sym.echo('&lt;128,128,128&gt;Next Target: &lt;128,128,200&gt;' .. mob.name .. '&lt;128,128,128&gt; (&lt;128,128,200&gt;' .. mob.id .. '&lt;128,128,128&gt;)\n')
+    enableTrigger('hunting balance')
+    send('st ' .. mob.id, false)
+
+    for _, value in ipairs(sym.hunter.mechanical) do
+      if value == mob.name then
+      sym.hunter.bot = true
+      break
+      else
+      sym.hunter.bot = false
+    end
+  end
+    if sym.hunter.runner.config.calling then
+      send('crt Target: '..mob.id, false)
+    end
+  else
+    sym.echo('&lt;160,0,0&gt;There are no suitable targets left.\n')
+    disableTrigger('hunting balance')
+    if sym.hunter.runner.enabled then
+      if sym.hunter.runner.empty_timer then killTimer(sym.hunter.runner.empty_timer) end
+      sym.hunter.runner.empty_timer = tempTimer(0.75 + getNetworkLatency(), [[raiseEvent('empty_room')]])
+    end
+  end
+end
+
+sym.registerevent('hunter targeting', 'room_updated', 'sym.hunter.targeting')</script>
+					<eventHandlerList />
+				</Script>
+			</ScriptGroup>
+		</ScriptGroup>
+		<ScriptGroup isActive="yes" isFolder="yes">
+			<name>pvp</name>
+			<packageName></packageName>
+			<script>sym.hunter.flags.degauss = {}</script>
+			<eventHandlerList />
+			<Script isActive="yes" isFolder="no">
+				<name>degauss logic</name>
+				<packageName></packageName>
+				<script>-- variable of interest current_static, sym.hunter.flags.degauss, sym.hunter.flags.gaussify
+-- think about using degauss to taser for spasms *shrug*
+function degausslogic()
+local target = sym.target
+local sym_name = gmcp.Char.Status.name
+sym.pvp.currentstatic = tonumber(sym.pvp.currentstatic)
+
+if ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 50 and sym.pvp.currentstatic &gt; 300 then
+    sym.hunter.send('operate degauss '.. target ..' stimjector')
+    sym.hunter.send('assess ' .. target)
+  elseif not sym.hunter.flags.degauss.turret and sym.pvp.currentstatic &gt; 500 then
+    sym.hunter.send('operate degauss '.. target ..' turret')
+  elseif sym.pvp.currentstatic &gt; 750 then
+    sym.hunter.send('operate degauss '.. target ..' minitank')
+  elseif sym.hunter.flags.degauss.taser then
+    sym.hunter.send('operate gaussify '..target)
+    sym.hunter.send('assess ' .. target)
+  elseif sym.hunter.flags.repeating then
+    sym.hunter.send('gadget shock ' .. target)
+    sym.hunter.send('assess ' .. target)
+  elseif not sym.hunter.flags.harassed and not sym.hunter.flags.airdrop then
+    sym.hunter.send('bot harass '..target)
+    sym.hunter.send('assess ' .. target)
+  elseif canmend then
+    checkSystems()
+  else
+    sym.hunter.send('bot disrupt ' .. target)
+    sym.hunter.send('assess ' .. target)
+end
+end</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>limbdrain</name>
+				<packageName></packageName>
+				<script>function limbdrainchooser()
+local limbtarget = {' right arm', ' left arm', ' right leg', ' left leg'}
+limbrotation = limbrotation or 1
+    send('void limbdrain '..sym.target..limbtarget[limbrotation])
+end</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>freeze stack threshold needed</name>
+				<packageName></packageName>
+				<script>-- I'd like to thank chatGPT for doing my thinking for me here
+
+function calculateStacksNeeded(subsystemsTable)
+  local thresholdDamage = 1500
+  -- Threshold damage for stack decrease
+  
+  local totalDamage = (20000 - subsystemsTable.internal - subsystemsTable.muscular)
+  local stacksNeeded = 10 - math.floor(totalDamage / thresholdDamage)
+  
+  sym.pvp.flags.stacksNeeded = math.max(0, stacksNeeded)
+  -- Ensure stacksNeeded never goes below 0
+  
+  return sym.pvp.flags.stacksNeeded
+end
+</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>rage logic</name>
+				<packageName></packageName>
+				<script>battleFlow = {
+symmetry = { 'strike', 'deflect', 'unstoppable' },
+ember = { 'resistant', 'upperlash', 'stun' },
+flare = { 'reel', 'flyinglash', 'berserk' },
+inferno = { 'daze', 'aftershock', 'proptoss' },
+spark = { 'grapple', 'topple', 'sandblast' },
+eruption = { 'flyingcut', 'airleap', 'deepstrike' },
+blaze = { 'rend', 'airflip', 'expose' },
+unstoppable = { 'slice', 'quake', 'judgement', 'shatter', 'overwhelm', 'twist', 'position', 'throw', 'overpower' }
+}
+function heartRend(stance)
+local currentstance = gmcp.Char.Vitals.st:lower()
+local rage = tonumber(gmcp.Char.Vitals.rg)
+local options = battleFlow[stance]
+
+if options then
+
+if sym.hunter.flags.unstoppable then
+  return  sym.hunter.send('rage overwhelm ' .. target)
+elseif sym.hunter.flags.unstoppableready then
+  return battleFlow[stance]
+end
+
+else
+  return nil
+end
+
+end</script>
+				<eventHandlerList />
+			</Script>
+		</ScriptGroup>
+		<ScriptGroup isActive="yes" isFolder="yes">
+			<name>hacker</name>
+			<packageName></packageName>
+			<script>sym.hacker = sym.hacker or {}
+sym.hacker.targeting = sym.hacker.targeting or {}
+
+local function syncHackerRoom()
+  local roomInfo = gmcp and gmcp.Room and gmcp.Room.Info
+  sym.hacker.room = (roomInfo and roomInfo.num) or {}
+end
+
+syncHackerRoom()
+sym.loadtable('accessTerminals')
+
+if sym.registerevent then
+  sym.registerevent('hacker room sync', 'gmcp.Room.Info', syncHackerRoom)
+end</script>
+			<eventHandlerList />
+			<Script isActive="yes" isFolder="no">
+				<name>hacking prio</name>
+				<packageName></packageName>
+				<script>sym.hunter.priorities[''] = {
+    'an erratic glitch',
+    'a wedge-shaped black scanner',
+    'a self-replicating antivirus',
+    'a basic antivirus',
+    'a polymorphic antivirus',
+    'a smooth-surfaced honeypot',
+    'a hard-light firewall',
+    'a hard-light mobile firewall',
+    'an erratic mobile glitch',
+    'decoy'
+  }</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>h_targeting</name>
+				<packageName></packageName>
+				<script>function sym.hacker.targeting()
+  local mob = sym.hunter.checktarget()
+  if mob then
+    local target = gmcp.Char.Status.target:match('%d+')
+    if target and mob.id == target then return end
+    decho('\n(Hacker):&lt;0,50,160&gt; Next Target: &lt;25,130,155&gt;' .. mob.name .. '&lt;0,128,128&gt; (&lt;25,130,155&gt;' .. mob.id .. '&lt;0,128,128&gt;)\n')
+    send('st ' .. mob.id, false)
+  else
+    decho('\n&lt;255,255,255&gt;(&lt;200,255,100&gt;Hacker&lt;255,255,255&gt;):&lt;0,200,0&gt;There are no suitable targets here.\n')
+  end
+end
+
+if sym.hacker.room == -2 then
+sym.registerevent('sym.hacker.targeting')
+end</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>broker locations</name>
+				<packageName></packageName>
+				<script>sym.ui.broker = sym.ui.broker or {}
+
+sym.ui.broker.locations = {
+  ["A bank of guarded lifts near an entrance to the underground (Song City's Central Market)"] = '3908 @ Song',
+  ["A bright, antiseptic-scented hallway (Haven City, capital of Scatterhome)"] = '789 @ Haven',
+  ["A brightly lit skyrail station (Biloxan, the capital city of Krell)"] = '689 @ Biloxan',
+  ["A bustling sweet stand (Narisiriz, capital city of Jerzah)"] = '1765 @ Narisiriz',
+  ["A catwalk around the gravity generator (Whittler's Hollow, a Scatterhome asteroid)"] = '1059 @ Haven',
+  ["A cavernous shipping warehouse (Agog, capital city of Gunurash III)"] = '1597 @ Agog',
+  ["A cavernous storage room (Tuskiriz, the northern fringe of Narisiriz)"]  = '1929 @ Tuskiriz, Narisiriz (AGGRO MOBS OTW THERE)',
+  ["A chilly, walk-in meat locker (Ishbi, a Scatterhome asteroid)"] = '1117 @ Haven',
+  ["A clean, subterranean laboratory (Sabiak, capital city of Atria)"] = '1560 @ Sabiak',
+  ["A closed off, abandoned docking bay (Oldtown, the slums of Haven City)"] = '737 @ Haven',
+  ["A cluttered pawn shop (Oldtown, the slums of Haven City)"] = '711 @ Haven',
+  ["A columned arcade beneath the skyscrapers (Litharge, the Celestine Ascendancy's Capital)"] = '1726 @ Litharge',
+  ["A confining back-alley junction (Haven City, capital of Scatterhome)"] = '544 @ Haven',
+  ["A crate-filled, fresh-smelling warehouse. (Haven City, capital of Scatterhome)"] = '1034 @ Haven',
+  ["A crowded, nameless dockworker's cantina (The Thill Shipyards on Uycheon III)"] = '2981 @ Thill',
+  ["A cul-de-sac on Embassy Road (Mir, capital city of Frixion VI)"] = '811 @ Mir',
+  ["A dank, lacquer-walled cell (The lower reaches of Song City)"] = 'arnd 2460 @ Song',
+  ["A dim cloning facility that seems closed for business (Haven City, capital of Scatterhome)"] = '791 @ Haven',
+  ["A domed personal dwelling (Goribar Farm)"] = '1214 @ Mir',
+  ["A gap in the inner walls of the mausoleum (Praviskar)"] = '242 @ Praviskar',
+  ["A hallway between the great gun emplacements (The lower reaches of Song City)"] = '2454 @ Song',
+  ["A hallway lined with crates of equipment (Jelle, disaster area)"] = '4627 @ Jelle',
+  ["A hallway passing by a manufacturing facility (Habitation Deck Zeta)"] = '2194 @ Habitation Deck Zeta',
+  ["A hangar by the desert (Koryphi, a town near the Anemoi desert on Delphi)"] = '308 @ Koryphi',
+  ["A hangar filled with rows of fighter drones (The militarized outskirts of Vertenalith, on Benu Wen)"] = '2763 @ Benu',
+  ["A heavily guarded security post. (Praviskar)"] = '477 @ Praviskar',
+  ["A large foyer filled with tapestries (Tuskiriz, the northern fringe of Narisiriz)"]  = '1930 @ Tuskiriz, Narisiriz (AGGRO MOBS OTW THERE)',
+  ["A large library at the heart of the Great Pyramid (Agog, capital city of Gunurash III)"] = '1574 @ Agog',
+  ["A large Warehouse (Groshoul District) (Nabian Voidgate)"] = '5680 @ Groshoul District',
+  ["A long balcony looping the building (The militarized outskirts of Vertenalith, on Benu Wen)"] = '2779 @ Benu',
+  ["A maintenance access stairway (The Arcoplex of Litharge)"] = '1954 @ Litharge',
+  ["A mazelike series of hedges (The Song Memory Gardens)"] = '2348 @ Song',
+  ["A modern, well-appointed Krona home (Agog, capital city of Gunurash III)"] = '1683 @ Agog',
+  ["A muraled gallery matched with cerulean screens (Mir, capital city of Frixion VI)"] = '1188 @ Mir',
+  ["A mural-painted, ostentatious lobby (Agog, capital city of Gunurash III)"] = '1605 @ Agog',
+  ["A murky dead end (Vertenalith, capital city of Benu Wen)"] = '1540 @ Benu',
+  ["A Nabian medical clinic (Prugita Breeding Colony)"] = '4651 @ Prugita (Nabian Voidgate)',
+  ["A nanocontainment fabrication block (Janilyn, the Capital City of Kovalar)"] = '348 @ Janilyn',
+  ["A narrow sitting room with an observation window (Haven City, capital of Scatterhome)"] = '583 @ Haven',
+  ["A narrow, shoddy hotel room (Ishbi, a Scatterhome asteroid)"] = '1125 @ Ishbi, Haven',
+  ["A poorly maintained apartment complex (The Thill Shipyards on Uycheon III)"] = '2986 @ Thill',
+  ["A private balcony, interwoven with branches (Sabiak, capital city of Atria)"] = '1454 @ Sabiak',
+  ["A private, sound-proof backroom (Mir, capital city of Frixion VI)"] = '845 @ Mir',
+  ["A proud, stone-shelved library (The Village of Uryet)"] = '516 @ Uryet, Agog',
+  ["A quiet marketplace (Sabiak, capital city of Atria)"] = '4418 @ Sabiak',
+  ["A quiet stateroom (Habitation Deck Zeta)"] = '4004 @ Habitation Deck Zeta',
+  ["A research and development laboratory (Mir, capital city of Frixion VI)"] = '1281 @ Mir',
+  ["A roped off V.I.P. section of the stands (Agog, capital city of Gunurash III)"] = '1650 @ Agog',
+  ["A servant's domicile (Atilan, the capital of Delphi)"] = '386 @ Atilan',
+  ["A shop-lined hallway around a central lift bank. (The militarized outskirts of Vertenalith, on Benu Wen)"] = '2857 @ Benu',
+  ["A short-range teleportation station (Sabiak, capital city of Atria)"] = '2912 @ Sabiak',
+  ["A skyway over Agog's commercial district (Agog, capital city of Gunurash III)"] = '1613 @ Agog',
+  ["A sleazy, sticky-floored entertainment hall (Ishbi, a Scatterhome asteroid)"] = '1102 @ Ishbi, Haven',
+  ["A sleek office (Bodean, a Scatterhome asteroid)"] = '624 @ Bodean, Haven',
+  ["A small yet efficiently organized port office (Atilan, the capital of Delphi)"] = '1488 @ Atilan',
+  ["A small, poster-decorated doctor's office (Mir, capital city of Frixion VI)"] = '1536 @ Mir',
+  ["A small, sparsely-populated shuttle dock (Haven City, capital of Scatterhome)"] = '590 @ Haven',
+  ["A snakelike tunnel system winding through the depths (The Subnet of Litharge)"] = '5159 @ Litharge',
+  ["A spacious bank lobby lined with counters (Ishbi, a Scatterhome asteroid)"] = '1080 @ Ishbi, Haven',
+  ["A spacious, bubble-windowed bedroom (Mirror Lake)"] = '2677 @ Song',
+  ["A spartan barracks (Atilan, the capital of Delphi)"] = '389 @ Atilan',
+  ["A spiraling maintenance ramp (Vertenalith, capital city of Benu Wen)"] = '2896/2850 @ Benu',
+  ["A stone-surfaced pathway beneath a clear dome (Haven City, capital of Scatterhome)"] = '595 @ Haven',
+  ["A supply warehouse and marketplace (Habitation Deck Zeta)"] = '2218 @ Habitation Deck Zeta',
+  ["A swaying rope bridge outside a private dwelling (Sabiak, capital city of Atria)"] = '4416 @ Sabiak',
+  ["A sweaty, dimly lit locker room (Agog, capital city of Gunurash III)"] = '1660 @ Agog',
+  ["A sweltering warehouse (Koryphi, a town near the Anemoi desert on Delphi)"] = '333 @ Koryphi',
+  ["A tall, winding residence tube (Haven City, capital of Scatterhome)"] = '557 @ Haven',
+  ["A vast, machine-lined hallway (The Thill Shipyards on Uycheon III)"] = '2955, arnd there @ Thill',
+  ["A well-fortified Nebula Arms franchise location (Marle, a Scatterhome Asteroid)"] = '1436 @ Marle, Haven',
+  ["A wide corridor near the Zeta Deck bridge (Habitation Deck Zeta)"] = '2183 @ Habitation Deck Zeta',
+  ["A wide, grey road outside a transport terminal (Whittler's Hollow)"] = "981 @ Whittler's Hollow, Haven",
+  ["A wide, pillar-braced tunnel through the asteroid (Haven City, capital of Scatterhome)"] = '2315 @ Haven',
+  ["A winding, rock-walled hallway (Marle, a Scatterhome Asteroid)"] = '1427 @ Marle',
+  ["A worker's domicile (Atilan, the capital of Delphi)"] = '378, arnd there @ Atilan',
+  ["Agilah Quarter (Janilyn, the Capital City of Kovalar)"] = '271 @ Janilyn',
+  ["Agog Spaceport (Agog, capital city of Gunurash III)"] = '1625 @ Agog',
+  ["Akalum (Agog, capital city of Gunurash III)"] = '1668 @ Agog',
+  ["Along the Sikke Highway (Tuskiriz, the northern fringe of Narisiriz)"] = '1768 @ Tuskiriz, Narisiriz (AGGRO MOBS OTW THERE)',
+  ["Among aging generators. (The lower reaches of Song City.)"] = '2504 @ Song',
+  ["Among garishly lit alcoves (Praviskar)"] = '201 @ Praviskar',
+  ["Among hillside hovels (Ostari, capital of Hororeon, Ry'nari homeworld)"] = '3119 @ Ostari',
+  ["Among low-level government offices (Vertenalith, capital city of Benu Wen)"] = '2816 @ Benu',
+  ["Among rows of office cubicles (Mir, capital city of Frixion VI)"] = '1291 @ Mir',
+  ["An administrative office (Janilyn, the Capital City of Kovalar)"] = '267 @ Janilyn',
+  ["An asteroid-walled, one-room Hab (Haven City, capital of Scatterhome)"] = '575 @ Haven',
+  ["An augmented reality boutique (The Arcoplex of Litharge)"] = '1915 @ Litharge',
+  ["An industrial shipping center near the launch facility (The Thill Shipyards on Uycheon III)"] = '2935 @ Thill',
+  ["An insulfoam-sprayed service tunnel (Haven City, capital of Scatterhome)"] = '2300 @ Haven',
+  ["An officer's barracks (The militarized outskirts of Vertenalith, on Benu Wen)"] = '2784 @ Benu',
+  ["An offramp curving down from the Guardian Highway (Agog, capital city of Gunurash III)"] = '1618 @ Agog',
+  ["An offramp sloping up from the local shuttle docks (Mir, capital city of Frixion VI)"] = '847 @ Mir',
+  ["An opulent art gallery (Biloxan, the capital city of Krell)"] = '4189 @ Biloxan',
+  ["An ostentatious wing of offices (Vertenalith, capital city of Benu Wen)"] = '2827 @ Benu',
+  ["An unending stretch of landing docks (Mir, capital city of Frixion VI)"] = '1157 @ Mir',
+  ["Approaching the industrial district (Agog, capital city of Gunurash III)"] = '1599 @ Agog',
+  ["Approaching the Memory Gardens (Song City's Central Market)"] = '3877 @ Song',
+  ["Aqueous Virtue (Atilan, the capital of Delphi)"] = '1533 @ Atilan',
+  ["Ascending a tall, shining watchtower (The militarized outskirts of Vertenalith, on Benu Wen)"] = '2766 @ Benu',
+  ["At the base of a long staircase (The lower reaches of Song City)"] = '2541 @ Song',
+  ["At the base of a paristeel ladder (The lower reaches of Song City)"] = '2521 @ Song',
+  ["At the mouth of a cramped alleyway (Haven City, capital of Scatterhome)"] = '565 @ Haven',
+  ["Atop a tall irrigation tower (Whittler's Hollow, a Scatterhome asteroid)"] = '1005 @ Haven',
+  ["Atop the control tower (The Thill Shipyards on Uycheon III)"] = '2959/2967 @ Thill',
+  ["Atrium of the Visitor Center (Biloxan, the capital city of Krell)"] = '776 @ Biloxan',
+  ["Backroom of the casino (Biloxan, the capital city of Krell)"] = '946 @ Biloxan',
+  ["Before a yawning mine entrance (Servius Alpha Outpost)"] = '27 @ Servius Alpha Outpost',
+  ["Before an immense, heavy blast door. (Ishbi, a Scatterhome asteroid)"] = '1070 @ Ishbi, Haven',
+  ["Before the Nath-el Capitol (Narisiriz, capital city of Jerzah)"] = '1776 @ Narisiriz',
+  ["Before the Tower of Ghi.(Janilyn, the Capital City of Kovalar)"] = '306 @ Janilyn',
+  ["Beneath hanging cages along Butcher's Walk (Ostari, capital of Hororeon, Ry'nari homeworld)"] = '3377 @ Ostari',
+  ["Beneath the penthouse peaks of Raphite Towers (Litharge, the Celestine Ascendancy's Capital)"] = '1787 @ Litharge',
+  ["Between a library and an overstuffed gadgets store (Narisiriz, capital city of Jerzah)"] = '1763 @ Narisiriz',
+  ["Bodean Transit Authority: Spaceport Terminal (Bodean, a Scatterhome asteroid)"] = '911 @ Haven',
+  ["Catwalk overlooking decrepit databank facilities (The Undercity of Litharge)"] = '1851 @ Litharge',
+  ["Common room in The Snapping Fig (Sabiak, capital city of Atria)"] = '1538 @ Sabiak',
+  ["Crazy Jerry's Dark Star Delivery Service.  (Ostari, capital of Hororeon, Ry'nari homeworld)"] = '3125 @ Ostari',
+  ["Curving walkway (Biloxan, the capital city of Krell)"] = '685 @ Biloxan',
+  ["Dead end by a spiraling metal staircase (Biloxan, the capital city of Krell)"] = '953 @ Biloxan',
+  ["Dead end of a damp tunnel (Sabiak, capital city of Atria)"] = '1563 @ Sabiak',
+  ["Deep within Offworlders' Glade (Sabiak, capital city of Atria)"] = '673 @ Sabiak',
+  ["Erguena Industries Shuttle Bay (Mir, capital city of Frixion VI)"] = '1202 @ Mir',
+  ["Flak's Combat Warehouse (Narisiriz, capital city of Jerzah)"] = '5294 @ Narisiriz',
+  ["Following the curve of the dome (Mir, capital city of Frixion VI)"] = '1248 @ Mir',
+  ["Garden of Unity (Narisiriz, capital city of Jerzah)"] = '6825 @ Narisiriz',
+  ["Grand overlook over Corwin's Flood (Biloxan, the capital city of Krell)"] = '786 @ Biloxan',
+  ["Head of a suspended bridge on Market Rise. (Biloxan, the capital city of Krell)"] = '880 @ Biloxan',
+  ["Holograph modulation facility (Janilyn, the Capital City of Kovalar)"] = '454 @ Janilyn',
+  ["Impounded cargo warehouse (Ostari, capital of Hororeon, Ry'nari homeworld)"] = '3343 @ Ostari',
+  ["Intersecting skybridges (The Undercity of Litharge)"] = '1841 @ Litharge',
+  ["Kapnos refinery (Koryphi, a town near the Anemoi desert on Delphi)"] = '320 @ Koryphi',
+  ["Launch Bay Five. (Narisiriz, capital city of Jerzah)"] = '2287 @ Narisiriz',
+  ["Lobby at Bor Rai Cognition (Sabiak, capital city of Atria)"] = '1562 @ Sabiak',
+  ["Lofts above the dance floor (Biloxan, the capital city of Krell)"] = '948 @ Biloxan',
+  ["Lonely turn in Govan's Lane (Biloxan, the capital city of Krell)"] = '873 @ Biloxan',
+  ["Lower reception chamber (Janilyn, the Capital City of Kovalar)"] = '424 @ Janilyn',
+  ["LUCENT (Agog, capital city of Gunurash III)"] = '1682 @ Agog',
+  ["Main road between Auke and Nariz hives (Narisiriz, capital city of Jerzah)"] = '1743 @ Narisiriz',
+  ["Medical atrium at Triceli Lifesciences (Biloxan, the capital city of Krell)"] = '901 @ Biloxan',
+  ["Medical research facility (Janilyn, the Capital City of Kovalar)"] = '363 @ Janilyn',
+  ["Near a staircase spiraling up a massive tree (Sabiak, capital city of Atria)"] = '1451 @ Sabiak',
+  ["Nearing the shuttle hangars (Praviskar)"] = '124 @ Praviskar',
+  ["On the broad roof of a sweltering warehouse (Koryphi, a town near the Anemoi desert on Delphi)"] = '4091 @ Koryphi',
+  ["Outside a row of academic research facilities (Atilan, the capital of Delphi)"] = '4098 @ Atilan',
+  ["Outside a tribal museum on Chal's Parallel (Ostari, capital of Hororeon, Ry'nari homeworld)"] = '3361 @ Ostari',
+  ["Outside the Enero Home for Healing (Song City's Central Market)"] = '5764 @ Song',
+  ["Outside the Fenan Pattern Hall (Narisiriz, capital city of Jerzah)"] = '1748 @ Narisiriz',
+  ["Outside the fortified Braktul Block (The Undercity of Litharge)"] = '1795 @ Litharge',
+  ["Overlooking a field of cooling stacks (The Undercity of Litharge)"] = '1885 @ Litharge',
+  ["Passing a sleepbox complex (The Undercity of Litharge)"] = '1807 @ Litharge',
+  ["Private landing pad (Janilyn, the Capital City of Kovalar)"] = '410 @ Janilyn',
+  ["Quickmark Pawn (Song City's Central Market)"] = '3901 (gedo); 2513 (Lower, Tansy) @ Song',
+  ["Quickmark Pawn (The Thill Shipyards on Uycheon III)"] = '2979 @ Thill',
+  ["Quickmark Pawn (Vertenalith, capital city of Benu Wen)"] = '2859 @ Benu',
+  ["Rows of large nanoprinters (Habitation Deck Zeta)"] = '2222 @ Habitation Deck Zeta',
+  ["Security checkpoint before a server room (Bodean, a Scatterhome asteroid)"] = '939 @ Bodean, Haven',
+  ["Shinpan Avenue (The Thill Shipyards on Uycheon III)"] = '2976 @ Thill',
+  ["Shinpan Avenue, passing a residential skyline (The Thill Shipyards on Uycheon III)"] = '2973 @ Thill',
+  ["Skybridge connection through Raphite Towers (The Undercity of Litharge)"] = '1792 @ Litharge',
+  ["Sleek business office (Janilyn, the Capital City of Kovalar)"] = '467 @ Janilyn',
+  ["Substandard housing in view of the spaceport (Ostari, capital of Hororeon, Ry'nari homeworld)"] = '3075 @ Ostari',
+  ["Surrounded by gaunt metal buildings (Servius Alpha Outpost)"] = '24 @ Servius Alpha Outpost',
+  ["Surrounded by shops (Ostari, capital of Hororeon, Ry'nari homeworld)"] = '3128 @ Ostari',
+  ["Syncloth workshop and warehouse (Janilyn, the Capital City of Kovalar)"] = '304 @ Janilyn',
+  ["Terminus of a stairwell in a vine-shrouded landing (Sabiak, capital city of Atria)"] = '1552 @ Sabiak',
+  ["The apex of a curving bridge over a hydroponic forest (Habitation Deck Zeta)"] = '2172 @ Habitation Deck Zeta',
+  ["The dynastic embassies (Atilan, the capital of Delphi)"] = '392 @ Atilan',
+  ["The front desk of Spire Defense Headquarters (Mir, capital city of Frixion VI)"] = '830 @ Mir',
+  ["The Halls of Tribal Accord (Ostari, capital of Hororeon, Ry'nari homeworld)"] = '3435 @ Ostari',
+  ["The head office towers of Titan Technologies (Litharge, the Celestine Ascendancy's Capital)"] = '1830 @ Litharge',
+  ["The Hole in the Wall Cantina (The lower reaches of Song City)"] = '2514 @ Song',
+  ["The lobby of an Ostari office tower (Ostari, capital of Hororeon, Ry'nari homeworld)"] = '3332 @ Ostari',
+  ["The looming facade of the Isarke Pattern Hall (Narisiriz, capital city of Jerzah)"] = '1759 @ Narisiriz',
+  ["The Pit Cantina (Ostari, capital of Hororeon, Ry'nari homeworld)"] = '3127 @ Ostari',
+  ["The Salted Grub (Mir, capital city of Frixion VI)"] = '1477 @ Mir',
+  ["The ship warehouse (Janilyn, the Capital City of Kovalar)"] = '366 @ Janilyn',
+  ["The stockyard operations office (Ishbi, a Scatterhome Asteroid)"] = '1118 @ Haven',
+  ["The Tacyx PDT industrial complex (Vertenalith, capital city of Benu Wen)"] = '2822 @ Benu',
+  ["The translucent rim of an elevated platform (Song City's Central Market)"] = '3835 @ Song',
+  ["The Turned Corner Cantina (Marle, a Scatterhome Asteroid)"] = '1424 @ Haven',
+  ["Tosmar Hunting Preserve Transport Station (The Tosmar Hunting Preserve)"] = '3047 @ Tosmar, Thill, Celestine',
+  ["Tourist kiosks along the Promenade (Litharge, the Celestine Ascendancy's Capital)"] = '1879 @ Litharge',
+  ["Tribal sleeping sanctum (Ostari, capital of Hororeon, Ry'nari homeworld)"] = '3353 @ Ostari',
+  ["Upon a broad orbital launch platform (The Thill Shipyards on Uycheon III)"] = '2971 @ Thill',
+  ["Ushu Entomologicals Inc. (Marle, a Scatterhome Asteroid)"] = '5510 @ Marle, Haven',
+  ["Usum Usutti Operations Center (Main Camp of Usum Usutti)"] = '4427 @ Usum Usutti (via Iota)',
+  ["Vuu honey warehouse (Janilyn, the Capital City of Kovalar)"] = '358 @ Janilyn',
+  ["Wandering through a chaotic snarl of golden wire (Ostari, capital of Hororeon, Ry'nari homeworld)"] = '3085 @ Ostari',
+  ["Winding between small, cramped houses (Lowtown, a slum or Narisiriz)"] = '2272 @ Narisiriz',
+  ["Dark street (The Undercity of Litharge)"] = '1803 @ Litharge',
+}
+
+local function parseBrokerEntry(desc, raw)
+  local primaryId = raw:match("(%d+)")
+  local area = raw:match("@%s*(.+)$") or raw
+  return {
+    desc = desc,
+    raw = raw,
+    id = primaryId,
+    area = area,
+  }
+end
+
+local function groupBrokerLocations()
+  local groups = { All = {} }
+  local orderedNames = {}
+
+  for desc, raw in pairs(sym.ui.broker.locations) do
+    local entry = parseBrokerEntry(desc, raw)
+    table.insert(groups.All, entry)
+
+    local bucket = entry.area:match("^[^%(]+") or entry.area
+    bucket = string.trim(bucket)
+    if not groups[bucket] then
+      groups[bucket] = {}
+      table.insert(orderedNames, bucket)
+    end
+    table.insert(groups[bucket], entry)
+  end
+
+  table.sort(orderedNames)
+  table.sort(groups.All, function(a, b) return a.desc:lower() &lt; b.desc:lower() end)
+
+  local tabs = { "All" }
+  for _, name in ipairs(orderedNames) do
+    table.sort(groups[name], function(a, b) return a.desc:lower() &lt; b.desc:lower() end)
+    table.insert(tabs, name)
+  end
+
+  return tabs, groups
+end
+
+local function hexToRgbTag(hex, fallback)
+  if type(hex) == "string" and hex:match("^#%x%x%x%x%x%x$") then
+    local r = tonumber(hex:sub(2, 3), 16)
+    local g = tonumber(hex:sub(4, 5), 16)
+    local b = tonumber(hex:sub(6, 7), 16)
+    return string.format("&lt;%d,%d,%d&gt;", r, g, b)
+  end
+  return fallback or "&lt;232,238,244&gt;"
+end
+
+function sym.ui.broker:render()
+  if not self.windows then return end
+  local theme = sym.ui.theme or {}
+  local accentTag = hexToRgbTag(theme.accent, "&lt;79,193,233&gt;")
+  local textTag   = hexToRgbTag(theme.text, "&lt;232,238,244&gt;")
+  local dimTag    = hexToRgbTag(theme.textDim, "&lt;150,160,171&gt;")
+  local r, g, b = getBackgroundColor("main")
+  local bgTag = string.format("&lt;:%d,%d,%d&gt;", r, g, b)
+
+  local tabs, groups = groupBrokerLocations()
+
+  for _, tabName in ipairs(tabs) do
+    local winName = "brokerwin_" .. tabName:gsub("%W+", "_")
+    local win = self.windows[tabName]
+    if win then
+      setBackgroundColor(winName, r, g, b, 255)
+      clearWindow(winName)
+      decho(winName, bgTag)
+
+      for _, item in ipairs(groups[tabName]) do
+        if item.id then
+          local cmd = string.format('send("path track %s", false)', item.id)
+          local hint = string.format("Click to send: path track %s (%s)", item.id, item.raw)
+          decho(winName, "\n ")
+          dechoLink(winName, accentTag .. "[" .. item.id .. "] ", cmd, hint, true)
+          dechoLink(winName, textTag .. item.desc .. " " .. dimTag .. "(" .. item.raw .. ")", cmd, hint, true)
+        else
+          decho(winName, "\n " .. dimTag .. "[no id] " .. item.desc .. " (" .. item.raw .. ")")
+        end
+      end
+    end
+  end
+end
+
+function sym.ui.broker:open()
+  if not sym.ui.theme or not sym.ui.css then
+    sym.ui.load_theme()
+  end
+
+  local tabs, _ = groupBrokerLocations()
+
+  if not self.container then
+    self.container = Adjustable.Container:new({
+      name = "Broker Locations",
+      x = "30%", y = "15%",
+      width = "40%", height = "65%",
+    })
+    self.container:setStyleSheet(sym.ui.css.panel)
+  end
+
+  if not self.panel then
+    self.panel = Geyser.Label:new({
+      name = "sym.ui.broker.panel",
+      x = 0, y = 0, width = "100%", height = "100%",
+    }, self.container)
+    self.panel:setStyleSheet(sym.ui.css.panel)
+  end
+
+  if not self.tabwindow then
+    self.tabwindow = sym.ui.make_tabwindow("symBrokerTabs", tabs, self.panel)
+  end
+
+  self.windows = self.windows or {}
+  local r, g, b = getBackgroundColor("main")
+  for _, tabName in ipairs(tabs) do
+    local winName = "brokerwin_" .. tabName:gsub("%W+", "_")
+    if not self.windows[tabName] and self.tabwindow[tabName .. "center"] then
+      local console = Geyser.MiniConsole:new({
+        name = winName,
+        x = 0, y = 0,
+        width = "100%", height = "100%",
+        autoWrap = true,
+        fontSize = sym.ui.tabfontsize or 10,
+      }, self.tabwindow[tabName .. "center"])
+      console:setColor(r, g, b)
+      self.windows[tabName] = console
+    end
+  end
+
+  self.container:show()
+  if self.tabwindow then
+    self.tabwindow:show()
+    if self.tabwindow.tabs and self.tabwindow.tabs[1] then
+      self.tabwindow:activateTab(self.tabwindow.tabs[1])
+    end
+  end
+  self:render()
+end
+
+function sym.ui.broker:toggle()
+  if self.container and not self.container.hidden then
+    self.container:hide()
+  else
+    self:open()
+  end
+end</script>
+				<eventHandlerList />
+			</Script>
+		</ScriptGroup>
+	</ScriptPackage>
+	<KeyPackage />
+	<HelpPackage>
+		<helpURL></helpURL>
+	</HelpPackage>
+</MudletPackage>
