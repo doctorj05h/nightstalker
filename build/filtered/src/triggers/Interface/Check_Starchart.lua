@@ -1,1 +1,0 @@
-send('starchart', false)

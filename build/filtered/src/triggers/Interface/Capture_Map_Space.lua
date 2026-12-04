@@ -1,2 +1,0 @@
-clearWindow('mapwinSpace')
-capturing = 'space'
