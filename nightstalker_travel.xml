@@ -57,6 +57,26 @@
 					<integer>1</integer>
 				</regexCodePropertyList>
 			</Trigger>
+			<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+				<name>Exit refused</name>
+				<script>sym.travel.onFailLine()</script>
+				<triggerType>0</triggerType>
+				<conditonLineDelta>0</conditonLineDelta>
+				<mStayOpen>0</mStayOpen>
+				<mCommand></mCommand>
+				<packageName></packageName>
+				<mFgColor>#ff0000</mFgColor>
+				<mBgColor>#ffff00</mBgColor>
+				<mSoundFile></mSoundFile>
+				<colorTriggerFgColor>#000000</colorTriggerFgColor>
+				<colorTriggerBgColor>#000000</colorTriggerBgColor>
+				<regexCodeList>
+					<string>^That is not a valid destination for this voidgate\.$</string>
+				</regexCodeList>
+				<regexCodePropertyList>
+					<integer>1</integer>
+				</regexCodePropertyList>
+			</Trigger>
 		</TriggerGroup>
 	</TriggerPackage>
 	<TimerPackage />
@@ -103,6 +123,9 @@ if cmd == "" or cmd == "help" then
   &lt;yellow&gt;ntr transit             &lt;reset&gt;list transit rooms (shuttle cabins passed through mid-trip)
   &lt;yellow&gt;ntr transit add|remove ROOM&lt;reset&gt;
                             mark a room (default: this one)
+  &lt;yellow&gt;ntr blocked             &lt;reset&gt;map exits locked because they didn't work
+  &lt;yellow&gt;ntr unblock #           &lt;reset&gt;unlock one again
+  &lt;yellow&gt;ntr faillimit N         &lt;reset&gt;resends without moving before an exit counts as broken (0 = off)
   &lt;yellow&gt;ntr apply               &lt;reset&gt;re-apply learned exits and weights now
 ]])
 elseif cmd == "status" then
@@ -233,6 +256,22 @@ elseif cmd == "transit" then
       if on then cecho("  " .. T.roomLabel(tid) .. "\n") end
     end
   end
+elseif cmd == "blocked" then
+  if #T.data.blocked == 0 then echo("No blocked exits.") return end
+  echo("Exits locked because they didn't work:")
+  for i, b in ipairs(T.data.blocked) do
+    cecho(string.format("  &lt;white&gt;%d.&lt;reset&gt; &lt;yellow&gt;%s&lt;reset&gt; from %s ", i, b.raw, T.roomLabel(b.from)))
+    cechoLink("&lt;green&gt;[unlock]", string.format([[sym.travel.unblock(%d)]], i), "Unlock this exit", true)
+    cecho("\n")
+  end
+elseif cmd == "unblock" then
+  T.unblock(tonumber(rest))
+elseif cmd == "faillimit" then
+  local n = tonumber(rest)
+  if not n or n &lt; 0 then echo("Usage: ntr faillimit N (0 turns it off)") return end
+  T.data.settings.failLimit = math.floor(n)
+  T.save()
+  echo("Fail limit set to " .. T.data.settings.failLimit .. ".")
 elseif cmd == "apply" then
   T.reapply(false)
 else
@@ -271,6 +310,7 @@ local function defaults()
   return {
     settings = {
       learnMode = "ask",   -- ask | auto | off
+      failLimit = 4,       -- same special exit sent this often without moving = broken (0 = off)
       learnWindow = 120,   -- max seconds between a command and the room change it caused
       slowThreshold = 2,   -- trips slower than this get a walk delay so the mapper doesn't resend
       hints = true,        -- point out unmapped exits from "You see exits leading ..."
@@ -298,6 +338,8 @@ local function defaults()
     -- Rooms you pass through mid-trip (e.g. the luxury transport shuttle).
     -- They're also registered as mapper "ferry rooms" so speedwalks don't go off path.
     transit = { [7840] = true, [414] = true },
+    -- Map exits that turned out not to work; locked on your copy of the map.
+    blocked = {},
   }
 end
 
@@ -405,6 +447,7 @@ function T.load()
     if saved.learned then data.learned = saved.learned end
     for id, v in pairs(saved.transit or {}) do data.transit[id] = v or nil end
     for verb, v in pairs(saved.moveVerbs or {}) do data.moveVerbs[verb] = v or nil end
+    if saved.blocked then data.blocked = saved.blocked end
   end
   T.data = data
 end
@@ -546,6 +589,7 @@ function T.reapply(quiet)
   T.registerFerries()
   T.original = {}
   T.applyLearned(quiet)
+  T.applyBlocked()
   T.applyWeights(quiet)
 end
 
@@ -666,6 +710,110 @@ function T.addIgnore(cmd)
 end
 
 -- ---------------------------------------------------------------------------
+-- Broken exits: a speedwalk keeps sending an exit that doesn't work
+-- ---------------------------------------------------------------------------
+T.fail = T.fail or {}
+
+function T.exitFor(room, cmd)
+  local l = cmd:lower()
+  for _, e in ipairs(T.specialExits(room)) do
+    if T.coreCommand(e.cmd):lower() == l then return e end
+  end
+end
+
+local function learnedIndex(room, exit)
+  for i, l in ipairs(T.data.learned) do
+    if l.from == room and l.exit == exit then return i end
+  end
+end
+
+function T.applyBlocked()
+  localOnly(function()
+    for _, b in ipairs(T.data.blocked) do
+      if roomExists(b.from) then lockSpecialExit(b.from, b.to, b.exit, true) end
+    end
+  end)
+end
+
+function T.unblock(index)
+  local b = T.data.blocked[index]
+  if not b then echo("No blocked exit #" .. tostring(index) .. ". See NTR BLOCKED.") return end
+  localOnly(function()
+    if roomExists(b.from) then lockSpecialExit(b.from, b.to, b.exit, false) end
+  end)
+  table.remove(T.data.blocked, index)
+  T.save()
+  clearPathCache()
+  echo(string.format("Unlocked &lt;yellow&gt;%s&lt;reset&gt; from %s.", b.raw, roomLabel(b.from)))
+end
+
+-- Learned exits are deleted; map (crowdmap) exits are locked, since deleting
+-- them would only bring them back with the next map download.
+function T.exitFailed(room, cmd, why)
+  local e = room and T.exitFor(room, cmd)
+  if not e then return false end
+  for _, b in ipairs(T.data.blocked) do
+    if b.from == room and b.exit == e.cmd then return false end  -- already handled
+  end
+  T.fail = {}
+  local idx = learnedIndex(room, e.cmd)
+  if idx then
+    echo(string.format("&lt;orange&gt;%s&lt;reset&gt; doesn't work from %s (%s). Removing the learned exit.",
+      cmd, roomLabel(room), why))
+    T.forget(idx)
+  else
+    localOnly(function() lockSpecialExit(room, e.to, e.cmd, true) end)
+    table.insert(T.data.blocked, { from = room, to = e.to, exit = e.cmd, raw = cmd, time = os.time() })
+    T.save()
+    clearPathCache()
+    echo(string.format("&lt;orange&gt;%s&lt;reset&gt; doesn't work from %s (%s). Locked it on your map. ",
+      cmd, roomLabel(room), why))
+    cechoLink("&lt;SlateBlue&gt;[Travel]&lt;reset&gt;   &lt;green&gt;[unlock]", string.format([[sym.travel.unblock(%d)]], #T.data.blocked),
+      "Unlock this exit again", true)
+    cecho("\n")
+  end
+  -- find another way to wherever we were going
+  if mmp and mmp.autowalking and mmp.speedWalkPath then
+    local dest = mmp.speedWalkPath[#mmp.speedWalkPath]
+    tempTimer(0, function()
+      mmp.stop()
+      if dest then
+        echo("Finding another route...")
+        mmp.gotoRoom(dest)
+      end
+    end)
+  end
+  return true
+end
+
+-- a refusal from the game, e.g. "That is not a valid destination for this voidgate."
+function T.onFailLine()
+  local room = T.room
+  if not room then return end
+  for i = #T.sent, 1, -1 do
+    local c = T.sent[i]
+    if c.room == room and not T.isIgnored(c.cmd) then
+      if T.exitFor(room, c.cmd) then T.exitFailed(room, c.cmd, "the game refused it") end
+      return
+    end
+  end
+end
+
+-- the mapper resends a move until the room changes; count those resends
+local function countAttempt(cmd)
+  local limit = T.data.settings.failLimit or 0
+  if limit &lt;= 0 or not T.room or not (mmp and mmp.autowalking) or T.isDirection(cmd) then return end
+  local key = T.room .. "\0" .. cmd:lower()
+  T.fail[key] = (T.fail[key] or 0) + 1
+  if T.fail[key] &gt;= limit then
+    local room = T.room
+    tempTimer(0, function()
+      T.exitFailed(room, cmd, string.format("tried %d times without moving", limit))
+    end)
+  end
+end
+
+-- ---------------------------------------------------------------------------
 -- Watching movement
 -- ---------------------------------------------------------------------------
 function T.onSend(_, cmd)
@@ -674,6 +822,7 @@ function T.onSend(_, cmd)
   if cmd == "" then return end
   table.insert(T.sent, { cmd = cmd, time = getEpoch(), room = T.room })
   if #T.sent &gt; 40 then table.remove(T.sent, 1) end
+  if T.data then countAttempt(cmd) end
 end
 
 -- the last command sent from a room that could have moved us out of it
@@ -692,6 +841,7 @@ function T.onRoom()
   local num = info and tonumber(info.num)
   if not num or num == -1 or num == T.room then return end
   T.room = num
+  T.fail = {}
   if not T.data then return end
 
   -- Passing through a shuttle cabin: keep the trip open until we land somewhere real.

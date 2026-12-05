@@ -21,6 +21,7 @@ An add-on for the Mudlet Mapper. Install the mapper first, then this package. Ty
 - **Transit rooms.** Shuttle cabins you pass through mid-trip (such as "Inside a luxury transport shuttle") are registered as mapper ferry rooms, so speedwalks don't go "off the path". Learning skips them and links the departure room to where you actually land. Unknown no-exit rooms reached mid-trip are added automatically. See `ntr transit`.
 - **Game speedwalks.** Moves made by the game's own `PATH TRACK` are learned too.
 - **Movement abilities.** `dash w` and similar (sprint, run, swim, `lead caravan` …) are normal movement and are never learned. Manage the list with `ntr moves` / `ntr move add VERB`.
+- **Broken exits.** If a speedwalk keeps sending the same special exit without moving (4 tries by default, `ntr faillimit N`), or the game refuses it ("not a valid destination for this voidgate"), the exit is dealt with and the walk re-routes. A learned exit is deleted; a crowdmap exit is locked on your map (`ntr blocked` / `ntr unblock #`).
 - **Hints.** Points out unmapped exits from the room's "You see exits leading ..." line.
 
 Changes are local only (never sent to the crowdmap) and saved to `nightstalker_travel.lua` in your profile folder. They're re-applied whenever the map is reloaded or updated.
