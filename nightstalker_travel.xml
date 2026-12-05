@@ -1,0 +1,632 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE MudletPackage>
+<MudletPackage version="1.001">
+	<TriggerPackage>
+		<TriggerGroup isActive="yes" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+			<name>Nightstalker Travel</name>
+			<script></script>
+			<triggerType>0</triggerType>
+			<conditonLineDelta>0</conditonLineDelta>
+			<mStayOpen>0</mStayOpen>
+			<mCommand></mCommand>
+			<packageName></packageName>
+			<mFgColor>#ff0000</mFgColor>
+			<mBgColor>#ffff00</mBgColor>
+			<mSoundFile></mSoundFile>
+			<colorTriggerFgColor>#000000</colorTriggerFgColor>
+			<colorTriggerBgColor>#000000</colorTriggerBgColor>
+			<regexCodeList />
+			<regexCodePropertyList />
+			<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+				<name>Room exit list</name>
+				<script>sym.travel.onExitLine(matches[2])</script>
+				<triggerType>0</triggerType>
+				<conditonLineDelta>0</conditonLineDelta>
+				<mStayOpen>0</mStayOpen>
+				<mCommand></mCommand>
+				<packageName></packageName>
+				<mFgColor>#ff0000</mFgColor>
+				<mBgColor>#ffff00</mBgColor>
+				<mSoundFile></mSoundFile>
+				<colorTriggerFgColor>#000000</colorTriggerFgColor>
+				<colorTriggerBgColor>#000000</colorTriggerBgColor>
+				<regexCodeList>
+					<string>^You see (?:a single exit leading|exits leading) (.+)\.$</string>
+				</regexCodeList>
+				<regexCodePropertyList>
+					<integer>1</integer>
+				</regexCodePropertyList>
+			</Trigger>
+		</TriggerGroup>
+	</TriggerPackage>
+	<TimerPackage />
+	<AliasPackage>
+		<AliasGroup isActive="yes" isFolder="yes">
+			<name>Nightstalker Travel</name>
+			<script></script>
+			<command></command>
+			<packageName></packageName>
+			<regex></regex>
+			<Alias isActive="yes" isFolder="no">
+				<name>ntr</name>
+				<script>local T = sym.travel
+local echo = T.echo
+local args = matches[2] or ""
+local cmd, rest = args:match("^(%S*)%s*(.-)%s*$")
+cmd = (cmd or ""):lower()
+
+local function findCat(name)
+  for i, c in ipairs(T.data.categories) do
+    if c.name:lower() == name:lower() then return c, i end
+  end
+end
+
+if cmd == "" or cmd == "help" then
+  echo("&lt;white&gt;Nightstalker Travel&lt;reset&gt;, an add-on for the Mudlet Mapper")
+  cecho([[
+  &lt;yellow&gt;ntr status              &lt;reset&gt;settings at a glance
+  &lt;yellow&gt;ntr weights             &lt;reset&gt;travel methods and their weights
+  &lt;yellow&gt;ntr weight NAME N|off   &lt;reset&gt;e.g. ntr weight gatewarp 50 (lower = preferred)
+  &lt;yellow&gt;ntr match NAME TEXT     &lt;reset&gt;add/change a method: exits whose command contains TEXT
+  &lt;yellow&gt;ntr unmatch NAME        &lt;reset&gt;delete a method
+  &lt;yellow&gt;ntr learn ask|auto|off  &lt;reset&gt;how to treat new special exits you use
+  &lt;yellow&gt;ntr learned [TEXT]      &lt;reset&gt;list learned exits (optionally filtered)
+  &lt;yellow&gt;ntr forget #            &lt;reset&gt;remove a learned exit
+  &lt;yellow&gt;ntr yes / ntr no        &lt;reset&gt;accept or skip the exit being offered
+  &lt;yellow&gt;ntr add ROOM COMMAND    &lt;reset&gt;teach an exit from here by hand
+  &lt;yellow&gt;ntr ignore CMD          &lt;reset&gt;never treat CMD (or a first word) as movement
+  &lt;yellow&gt;ntr unignore CMD        &lt;reset&gt;undo that
+  &lt;yellow&gt;ntr ignored             &lt;reset&gt;list ignored commands
+  &lt;yellow&gt;ntr hints on|off        &lt;reset&gt;point out unmapped exits in room descriptions
+  &lt;yellow&gt;ntr apply               &lt;reset&gt;re-apply learned exits and weights now
+]])
+elseif cmd == "status" then
+  local s = T.data.settings
+  echo(string.format("Learning: &lt;yellow&gt;%s&lt;reset&gt;, window %ds, slow trips over %ss get a walk delay.",
+    s.learnMode, s.learnWindow, s.slowThreshold))
+  echo(string.format("Hints: &lt;yellow&gt;%s&lt;reset&gt;. Learned exits: &lt;yellow&gt;%d&lt;reset&gt;. Methods: &lt;yellow&gt;%d&lt;reset&gt;.",
+    s.hints and "on" or "off", #T.data.learned, #T.data.categories))
+  if T.pending then echo("Waiting for an answer about &lt;yellow&gt;" .. T.pending.raw .. "&lt;reset&gt; (ntr yes / ntr no).") end
+elseif cmd == "weights" then
+  echo("Travel methods (first match wins, lower weight = preferred):")
+  for i, c in ipairs(T.data.categories) do
+    cecho(string.format("  %d. &lt;yellow&gt;%-10s&lt;reset&gt; %-6s &lt;DimGrey&gt;exits containing '%s'&lt;reset&gt;\n",
+      i, c.name, c.weight and tostring(c.weight) or "map", c.match))
+  end
+  echo("&lt;DimGrey&gt;The crowdmap uses 600 for gatewarps and 200 for transfers/takeoffs; walking a room costs about 1.")
+elseif cmd == "weight" then
+  local name, val = rest:match("^(%S+)%s+(%S+)$")
+  local c = name and findCat(name)
+  if not c then echo("Usage: ntr weight NAME NUMBER|off. See NTR WEIGHTS.") return end
+  if val:lower() == "off" then
+    c.weight = false
+  else
+    local n = tonumber(val)
+    if not n or n &lt; 1 then echo("Weight must be a number of at least 1, or 'off'.") return end
+    c.weight = math.floor(n)
+  end
+  T.save()
+  T.applyWeights()
+  echo(string.format("%s is now %s.", c.name, c.weight and tostring(c.weight) or "left as the map has it"))
+elseif cmd == "match" then
+  local name, text = rest:match("^(%S+)%s+(.+)$")
+  if not name then echo("Usage: ntr match NAME TEXT") return end
+  local c = findCat(name)
+  if c then
+    c.match = text
+  else
+    table.insert(T.data.categories, { name = name, match = text, weight = false })
+  end
+  T.save()
+  echo(string.format("%s matches exits containing '%s'. Set its weight with NTR WEIGHT %s N.", name, text, name))
+elseif cmd == "unmatch" then
+  local _, i = findCat(rest)
+  if not i then echo("No method called '" .. rest .. "'.") return end
+  table.remove(T.data.categories, i)
+  T.save()
+  T.reapply(true)
+  echo("Removed " .. rest .. ".")
+elseif cmd == "learn" then
+  local m = rest:lower()
+  if m ~= "ask" and m ~= "auto" and m ~= "off" then echo("Usage: ntr learn ask|auto|off") return end
+  T.data.settings.learnMode = m
+  T.save()
+  echo("Learning set to &lt;yellow&gt;" .. m .. "&lt;reset&gt;.")
+elseif cmd == "learned" then
+  local filter = rest:lower()
+  local shown = 0
+  for i, l in ipairs(T.data.learned) do
+    local line = string.format("%s %s %s", l.raw, getRoomName(l.from) or "", getRoomName(l.to) or ""):lower()
+    if filter == "" or line:find(filter, 1, true) then
+      cecho(string.format("  &lt;white&gt;%d.&lt;reset&gt; &lt;yellow&gt;%s&lt;reset&gt;%s\n      %s -&gt; %s ", i, l.raw,
+        l.delay and string.format(" &lt;DimGrey&gt;(walk delay %ds)&lt;reset&gt;", l.delay) or "",
+        T.roomLabel(l.from), T.roomLabel(l.to)))
+      cechoLink("&lt;red&gt;[forget]", string.format([[sym.travel.forget(%d)]], i), "Forget this exit", true)
+      cecho("\n")
+      shown = shown + 1
+    end
+  end
+  if shown == 0 then echo("No learned exits" .. (filter ~= "" and " matching '" .. filter .. "'" or "") .. ".") end
+elseif cmd == "forget" then
+  T.forget(tonumber(rest))
+elseif cmd == "yes" then
+  T.acceptPending()
+elseif cmd == "no" then
+  T.pending = nil
+  echo("Skipped.")
+elseif cmd == "add" then
+  local to, command = rest:match("^(%d+)%s+(.+)$")
+  local from = T.room
+  if not to then echo("Usage: ntr add ROOM_ID COMMAND") return end
+  to = tonumber(to)
+  if not from or not roomExists(from) then echo("I don't know which mapped room you're in.") return end
+  if not roomExists(to) then echo("Room " .. to .. " isn't in the map.") return end
+  T.learn({ from = from, to = to, raw = command, exit = command })
+elseif cmd == "ignore" then
+  if rest == "" then echo("Usage: ntr ignore COMMAND") return end
+  T.addIgnore(rest)
+elseif cmd == "unignore" then
+  T.data.ignore[rest:lower()] = nil
+  T.save()
+  echo("'" .. rest .. "' can be learned again.")
+elseif cmd == "ignored" then
+  local list = {}
+  for k in pairs(T.data.ignore) do list[#list + 1] = k end
+  table.sort(list)
+  echo("Never learned: " .. table.concat(list, ", "))
+elseif cmd == "hints" then
+  T.data.settings.hints = rest:lower() ~= "off"
+  T.save()
+  echo("Hints " .. (T.data.settings.hints and "on" or "off") .. ".")
+elseif cmd == "apply" then
+  T.reapply(false)
+else
+  echo("Unknown option '" .. cmd .. "'. Type NTR for help.")
+end</script>
+				<command></command>
+				<packageName></packageName>
+				<regex>^ntr(?:\s+(.*))?$</regex>
+			</Alias>
+		</AliasGroup>
+	</AliasPackage>
+	<ActionPackage />
+	<ScriptPackage>
+		<Script isActive="yes" isFolder="no">
+			<name>Nightstalker Travel</name>
+			<packageName></packageName>
+			<script>-- Nightstalker Travel: an add-on for the Mudlet Mapper (mmp) in Starmourn.
+--  * Personal weights for travel methods (void gates, station transfers, ...)
+--  * Learns special exits (ENTER SHUTTLE, ENTER NANITES, ...) as you use them
+-- Everything is applied as a LOCAL map change, so nothing is pushed to the
+-- crowdmap service, and is re-applied every time the map is (re)loaded.
+-- Type NTR for help.
+
+sym = sym or {}
+sym.travel = sym.travel or {}
+local T = sym.travel
+
+T.file = getMudletHomeDir() .. "/nightstalker_travel.lua"
+T.sent = T.sent or {}
+T.original = T.original or {}
+
+-- ---------------------------------------------------------------------------
+-- Defaults
+-- ---------------------------------------------------------------------------
+local function defaults()
+  return {
+    settings = {
+      learnMode = "ask",   -- ask | auto | off
+      learnWindow = 120,   -- max seconds between a command and the room change it caused
+      slowThreshold = 2,   -- trips slower than this get a walk delay so the mapper doesn't resend
+      hints = true,        -- point out unmapped exits from "You see exits leading ..."
+    },
+    -- First match wins. "match" is plain text looked for in the exit's command.
+    -- weight = false means "leave whatever the map has".
+    categories = {
+      { name = "gatewarp", match = "gatewarp transfer",  weight = 100 },
+      { name = "transfer", match = "station transfer to", weight = 200 },
+      { name = "takeoff",  match = "takeoff to",          weight = 200 },
+      { name = "ptp",      match = "key ptp",             weight = false },
+      { name = "lift",     match = "key lift",            weight = false },
+      { name = "shuttle",  match = "enter shuttle",       weight = false },
+      { name = "nanites",  match = "enter nanites",       weight = false },
+    },
+    -- Commands (or first words of commands) that never move you.
+    ignore = {},
+    learned = {},
+  }
+end
+
+local defaultIgnore = {
+  "l", "look", "ql", "glance", "props", "score", "sc", "i", "ii", "inv", "inventory",
+  "who", "qw", "hp", "stat", "stats", "map", "survey", "time", "date", "news", "msgs",
+  "say", "tell", "emote", "reply", "ct", "clt", "gt", "pt", "ot", "nt", "chat", "probe",
+  "p", "x", "examine", "read", "contemplate", "assess", "help", "honors", "honours",
+  "wares", "list", "credits", "bal", "balance", "def", "defs", "skills", "ab", "abilities",
+  "config", "ships", "welcomeback", "quests", "affs", "diag", "rest", "sleep", "wake",
+  "stand", "sit", "wield", "unwield", "wear", "remove", "get", "drop", "put", "give",
+  "queue", "station transfer list", "gatewarp list",
+}
+
+local directions = {}
+for _, d in ipairs({
+  "n", "ne", "e", "se", "s", "sw", "w", "nw", "u", "d", "up", "down", "in", "out",
+  "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest",
+}) do directions[d] = true end
+
+-- ---------------------------------------------------------------------------
+-- Helpers
+-- ---------------------------------------------------------------------------
+local function echo(msg)
+  cecho("&lt;SlateBlue&gt;[Travel]&lt;reset&gt; " .. msg .. "\n")
+end
+T.echo = echo
+
+local function trim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+
+local function localOnly(fn)
+  if mmp and mmp.localMapChanges then return mmp.localMapChanges(fn) end
+  return fn()
+end
+
+local function clearPathCache()
+  if mmp and mmp.clearpathcache then mmp.clearpathcache() end
+end
+
+-- The command a special exit actually sends, e.g.
+--   'script: send("station transfer to CELESTINE") mmp.customwalkdelay(6)'
+--   -&gt; 'station transfer to CELESTINE'
+function T.coreCommand(cmd)
+  if type(cmd) ~= "string" then return "" end
+  if cmd:sub(1, 7) == "script:" then
+    local inner = cmd:match("send%s*%(?%s*[\"']([^\"']+)[\"']")
+    if inner then return inner end
+  end
+  return cmd
+end
+
+-- Every special exit of a room as a list of {cmd=, to=}
+function T.specialExits(room)
+  local list = {}
+  local exits = getSpecialExits(room, true) or {}
+  for dest, cmds in pairs(exits) do
+    if type(cmds) == "table" then
+      for c in pairs(cmds) do list[#list + 1] = { cmd = c, to = tonumber(dest) } end
+    else
+      list[#list + 1] = { cmd = cmds, to = tonumber(dest) }
+    end
+  end
+  return list
+end
+
+function T.isDirection(cmd) return directions[cmd:lower()] or false end
+
+function T.isIgnored(cmd)
+  local l = cmd:lower()
+  local ig = T.data.ignore
+  return ig[l] or ig[l:match("^(%S+)") or ""] or false
+end
+
+-- Strip server-side queueing so "queue add eqbal enter shuttle" learns "enter shuttle"
+local function unqueue(cmd)
+  return cmd:match("^[Qq][Uu][Ee][Uu][Ee]%s+%a+%s+%S+%s+(.+)$") or cmd
+end
+
+-- ---------------------------------------------------------------------------
+-- Save / load
+-- ---------------------------------------------------------------------------
+function T.save()
+  table.save(T.file, T.data)
+end
+
+function T.load()
+  local data = defaults()
+  for _, w in ipairs(defaultIgnore) do data.ignore[w] = true end
+  if io.exists(T.file) then
+    local saved = {}
+    table.load(T.file, saved)
+    for k, v in pairs(saved.settings or {}) do data.settings[k] = v end
+    if saved.categories then data.categories = saved.categories end
+    if saved.ignore then data.ignore = saved.ignore end
+    if saved.learned then data.learned = saved.learned end
+  end
+  T.data = data
+end
+
+-- ---------------------------------------------------------------------------
+-- Weights
+-- ---------------------------------------------------------------------------
+function T.categoryFor(cmd)
+  local l = T.coreCommand(cmd):lower()
+  for _, cat in ipairs(T.data.categories) do
+    if cat.match ~= "" and l:find(cat.match:lower(), 1, true) then return cat end
+  end
+end
+
+local function setWeight(room, cmd, weight)
+  local key = room .. "\0" .. cmd
+  if T.original[key] == nil then
+    local current = (getExitWeights(room) or {})[cmd]
+    T.original[key] = current or false
+  end
+  setExitWeight(room, cmd, weight)
+end
+
+local function restoreWeight(room, cmd)
+  local key = room .. "\0" .. cmd
+  local orig = T.original[key]
+  if orig == nil then return false end
+  setExitWeight(room, cmd, orig or 0)
+  T.original[key] = nil
+  return true
+end
+
+function T.weighExit(room, cmd)
+  local cat = T.categoryFor(cmd)
+  if cat and cat.weight then
+    setWeight(room, cmd, cat.weight)
+    return cat
+  elseif cat then
+    restoreWeight(room, cmd)
+  end
+end
+
+function T.applyWeights(quiet)
+  local counts, total = {}, 0
+  localOnly(function()
+    for id in pairs(getRooms() or {}) do
+      for _, e in ipairs(T.specialExits(id)) do
+        local cat = T.weighExit(id, e.cmd)
+        if cat then
+          counts[cat.name] = (counts[cat.name] or 0) + 1
+          total = total + 1
+        end
+      end
+    end
+  end)
+  clearPathCache()
+  if not quiet then
+    local parts = {}
+    for name, n in pairs(counts) do parts[#parts + 1] = name .. " " .. n end
+    table.sort(parts)
+    echo(string.format("Weighted %d exits (%s).", total, table.concat(parts, ", ")))
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- Learned exits
+-- ---------------------------------------------------------------------------
+function T.applyLearned(quiet)
+  local added, missing = 0, 0
+  localOnly(function()
+    for _, l in ipairs(T.data.learned) do
+      if roomExists(l.from) and roomExists(l.to) then
+        if l.replace then removeSpecialExit(l.from, l.replace) end
+        addSpecialExit(l.from, l.to, l.exit)
+        added = added + 1
+      else
+        missing = missing + 1
+      end
+    end
+  end)
+  if not quiet and missing &gt; 0 then
+    echo(string.format("%d learned exits point at rooms not in this map; they were skipped.", missing))
+  end
+  return added
+end
+
+function T.reapply(quiet)
+  T.original = {}
+  T.applyLearned(quiet)
+  T.applyWeights(quiet)
+end
+
+local function roomLabel(id)
+  local name = getRoomName(id) or "?"
+  local area = getRoomAreaName(getRoomArea(id) or -1)
+  if type(area) ~= "string" then area = "?" end
+  return string.format("&lt;white&gt;%s&lt;reset&gt; (%d, &lt;DimGrey&gt;%s&lt;reset&gt;)", name, id, area)
+end
+T.roomLabel = roomLabel
+
+function T.buildExit(cmd, elapsed)
+  if elapsed and elapsed &gt; T.data.settings.slowThreshold then
+    local delay = math.ceil(elapsed) + 3
+    return string.format("script: send(%q) mmp.customwalkdelay(%d)", cmd, delay), delay
+  end
+  return cmd
+end
+
+function T.learn(p, quiet)
+  localOnly(function()
+    if p.replace then removeSpecialExit(p.from, p.replace) end
+    addSpecialExit(p.from, p.to, p.exit)
+    T.weighExit(p.from, p.exit)
+  end)
+  -- drop older learned entries for the same room + command
+  for i = #T.data.learned, 1, -1 do
+    local l = T.data.learned[i]
+    if l.from == p.from and T.coreCommand(l.exit):lower() == p.raw:lower() then
+      -- re-learning our own exit: keep track of the map exit it originally replaced
+      if p.replace == l.exit then p.replace = l.replace end
+      table.remove(T.data.learned, i)
+    end
+  end
+  table.insert(T.data.learned, {
+    from = p.from, to = p.to, exit = p.exit, raw = p.raw,
+    replace = p.replace, delay = p.delay, time = os.time(),
+  })
+  T.save()
+  clearPathCache()
+  T.pending = nil
+  if not quiet then
+    echo(string.format("Learned &lt;yellow&gt;%s&lt;reset&gt;: %s -&gt; %s", p.raw, roomLabel(p.from), roomLabel(p.to)))
+  end
+  return #T.data.learned
+end
+
+function T.forget(index)
+  local l = T.data.learned[index]
+  if not l then echo("No learned exit #" .. tostring(index) .. ". See NTR LEARNED.") return end
+  localOnly(function()
+    removeSpecialExit(l.from, l.exit)
+    restoreWeight(l.from, l.exit)
+  end)
+  table.remove(T.data.learned, index)
+  T.save()
+  clearPathCache()
+  echo(string.format("Forgot &lt;yellow&gt;%s&lt;reset&gt; from %s.%s", l.raw, roomLabel(l.from),
+    l.replace and " The map's original exit returns on the next map reload." or ""))
+end
+
+function T.offer(p)
+  T.pending = p
+  local what = p.replace
+      and string.format("&lt;orange&gt;%s&lt;reset&gt; here was mapped elsewhere, but took you to %s.", p.raw, roomLabel(p.to))
+      or string.format("New exit &lt;yellow&gt;%s&lt;reset&gt;: %s -&gt; %s", p.raw, roomLabel(p.from), roomLabel(p.to))
+  echo(what .. (p.delay and string.format(" &lt;DimGrey&gt;(trip %.0fs)&lt;reset&gt;", p.elapsed) or ""))
+  cecho("&lt;SlateBlue&gt;[Travel]&lt;reset&gt;   ")
+  cechoLink("&lt;green&gt;[learn it]", [[sym.travel.acceptPending()]], "Add this special exit", true)
+  cecho("  ")
+  cechoLink("&lt;red&gt;[skip]", [[sym.travel.pending = nil sym.travel.echo("Skipped.")]], "Don't add it", true)
+  cecho("  ")
+  cechoLink("&lt;DimGrey&gt;[never learn '" .. p.raw .. "']",
+    string.format([[sym.travel.addIgnore(%q)]], p.raw), "Ignore this command from now on", true)
+  cecho("\n")
+end
+
+function T.acceptPending()
+  if not T.pending then echo("Nothing waiting to be learned.") return end
+  T.learn(T.pending)
+end
+
+function T.consider(from, to, cmd, elapsed)
+  if not roomExists(from) or not roomExists(to) then
+    echo(string.format("&lt;DimGrey&gt;'%s' moved you %s -&gt; %s, but a room isn't in the map, so it can't be learned.",
+      cmd, tostring(from), tostring(to)))
+    return
+  end
+  -- a plain neighbour: probably walked, dragged or pushed, not a special exit
+  for _, dest in pairs(getRoomExits(from) or {}) do
+    if tonumber(dest) == to then return end
+  end
+  local replace
+  for _, e in ipairs(T.specialExits(from)) do
+    if T.coreCommand(e.cmd):lower() == cmd:lower() then
+      if e.to == to then return end   -- already known
+      replace = e.cmd                 -- known, but leads somewhere else
+    end
+  end
+  local exit, delay = T.buildExit(cmd, elapsed)
+  local p = { from = from, to = to, raw = cmd, exit = exit, delay = delay, elapsed = elapsed, replace = replace }
+  -- never silently overwrite an existing exit, even in auto mode
+  if T.data.settings.learnMode == "auto" and not replace then
+    local n = T.learn(p, true)
+    echo(string.format("Learned &lt;yellow&gt;%s&lt;reset&gt;: %s -&gt; %s ", cmd, roomLabel(from), roomLabel(to)))
+    cechoLink("&lt;SlateBlue&gt;[Travel]&lt;reset&gt;   &lt;red&gt;[undo]", string.format([[sym.travel.forget(%d)]], n), "Forget this exit", true)
+    cecho("\n")
+  else
+    T.offer(p)
+  end
+end
+
+function T.addIgnore(cmd)
+  T.data.ignore[cmd:lower()] = true
+  T.save()
+  if T.pending and T.pending.raw:lower() == cmd:lower() then T.pending = nil end
+  echo("Won't learn '" .. cmd .. "' any more.")
+end
+
+-- ---------------------------------------------------------------------------
+-- Watching movement
+-- ---------------------------------------------------------------------------
+function T.onSend(_, cmd)
+  if type(cmd) ~= "string" then return end
+  cmd = trim(unqueue(trim(cmd)))
+  if cmd == "" then return end
+  table.insert(T.sent, { cmd = cmd, time = getEpoch(), room = T.room })
+  if #T.sent &gt; 40 then table.remove(T.sent, 1) end
+end
+
+function T.onRoom()
+  local info = gmcp.Room and gmcp.Room.Info
+  local num = info and tonumber(info.num)
+  if not num or num == -1 or num == T.room then return end
+  local from = T.room
+  T.room = num
+  local log = T.sent
+  T.sent = {}
+  if not from or not T.data or T.data.settings.learnMode == "off" then return end
+
+  -- the last command sent from the old room that could have moved us
+  local cand
+  for i = #log, 1, -1 do
+    local c = log[i]
+    if c.room == from and not T.isIgnored(c.cmd) then cand = c break end
+  end
+  if not cand or T.isDirection(cand.cmd) then return end
+  local elapsed = getEpoch() - cand.time
+  if elapsed &gt; T.data.settings.learnWindow then return end
+  T.consider(from, num, cand.cmd, elapsed)
+end
+
+-- "You see exits leading northeast and shuttle." -&gt; point out exits the map lacks
+function T.onExitLine(list)
+  if not T.data or not T.data.settings.hints then return end
+  local names = {}
+  list = list:gsub(" and ", ", ")
+  for name in list:gmatch("[^,]+") do
+    name = trim(name):lower()
+    if name ~= "" and not directions[name] then names[#names + 1] = name end
+  end
+  if #names == 0 then return end
+  tempTimer(0, function()
+    local room = T.room
+    if not room or not roomExists(room) then return end
+    local known = {}
+    for _, e in ipairs(T.specialExits(room)) do known[#known + 1] = T.coreCommand(e.cmd):lower() end
+    for _, name in ipairs(names) do
+      local mapped = false
+      for _, k in ipairs(known) do
+        if k:find(name, 1, true) then mapped = true break end
+      end
+      if not mapped then
+        cecho("&lt;SlateBlue&gt;[Travel]&lt;reset&gt; &lt;DimGrey&gt;Unmapped exit '" .. name .. "'. Use it to learn it: ")
+        cechoLink("&lt;yellow&gt;enter " .. name, string.format([[send(%q)]], "enter " .. name), "Send ENTER " .. name:upper(), true)
+        cecho("\n")
+      end
+    end
+  end)
+end
+
+-- ---------------------------------------------------------------------------
+-- Event wiring (safe to reload)
+-- ---------------------------------------------------------------------------
+local function queueReapply()
+  if T.reapplyTimer then killTimer(T.reapplyTimer) end
+  T.reapplyTimer = tempTimer(1, function()
+    T.reapplyTimer = nil
+    T.reapply(true)
+  end)
+end
+
+for _, id in ipairs(T.handlers or {}) do killAnonymousEventHandler(id) end
+T.handlers = {
+  registerAnonymousEventHandler("sysDataSendRequest", function(...) T.onSend(...) end),
+  registerAnonymousEventHandler("gmcp.Room.Info", function() T.onRoom() end),
+  registerAnonymousEventHandler("mmapper map reloaded", queueReapply),
+  registerAnonymousEventHandler("mmapper updated map", queueReapply),
+}
+
+T.load()
+if gmcp and gmcp.Room and gmcp.Room.Info then T.room = tonumber(gmcp.Room.Info.num) end
+queueReapply()
+</script>
+			<eventHandlerList />
+		</Script>
+	</ScriptPackage>
+	<KeyPackage />
+	<HelpPackage>
+		<helpURL></helpURL>
+	</HelpPackage>
+</MudletPackage>

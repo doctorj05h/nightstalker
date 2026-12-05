@@ -8,5 +8,17 @@ Mudlet scripts for Starmourn, exported as Mudlet XML packages:
 - `nightstalker_keybinds.xml`
 - `nightstalker_scripts.xml`
 - `nightstalker_timers.xml`
+- `nightstalker_travel.xml` (optional, needs the Mudlet Mapper)
 
 To install, import each file in Mudlet via the Package Manager (or drag it into the Mudlet window).
+
+## Nightstalker Travel (`nightstalker_travel.xml`)
+
+An add-on for the Mudlet Mapper. Install the mapper first, then this package. Type `ntr` in game for help.
+
+- **Travel weights.** Choose how much the pathfinder favours each kind of travel. By default void gates (`gatewarp transfer`) cost 100 and station transfers and takeoffs cost 200, so routes use gates when they help. The crowdmap's own value for gates is 600. Change these with `ntr weight gatewarp 50`, or add your own kind with `ntr match NAME TEXT`.
+- **Exit learning.** When a command such as `enter shuttle` or `enter nanites` moves you to another room, it offers to add that as a special exit. Slow trips (shuttles) get a walk delay so the mapper doesn't resend the command mid-flight. If a known exit takes you somewhere new, it offers to update it. Use `ntr learn auto` to skip the question.
+- **Hints.** Points out unmapped exits from the room's "You see exits leading ..." line.
+
+Changes are local only (never sent to the crowdmap) and saved to `nightstalker_travel.lua` in your profile folder. They're re-applied whenever the map is reloaded or updated.
+
