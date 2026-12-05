@@ -376,7 +376,7 @@ local defaultIgnore = {
   "key lift", "exit lift",
   -- go back to a remembered spot from anywhere: never a fixed exit
   "return", "ship return", "workshop return", "recall",
-  "cache return", "hab return", "habitation return", "station return",
+  "cosmpiercer cache return", "hab return", "habitation return", "station return",
   "mark", "o mark",   -- Exploration / Oblivion Mark: MARK SET, MARK RETURN, O MARK RETURN
   "station transfer list", "gatewarp list",
 }
