@@ -160,7 +160,13 @@ end</script>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
 				<name>targeting</name>
-				<script>send('st '..matches[2])
+				<script>-- bare "t" cycles to the next targetable mob in the room
+if not matches[2] then
+  sym.targetindex = sym.targetindex or 0
+  sym.ui.rotateroomtarget()
+  return
+end
+send('st '..matches[2])
 if sym.hunter.runner.config.calling then
 send('crt Target: '..matches[2], false)
 end</script>
@@ -418,9 +424,9 @@ cechoLink(
 )
 cecho("\nDeisk, Lekknis Station, Fly Only - ")
 cechoLink(
-  "&lt;white&gt; (v&lt;u&gt;4302&lt;/u&gt;)",
+  "&lt;white&gt; (v&lt;u&gt;4565&lt;/u&gt;)",
   function()
-    send("path track 4302")
+    send("path track 4565")
   end,
   "Path track to v4565.",
   true
@@ -485,7 +491,6 @@ send("artifact link ship_homewarp here")
 send("artifact link ship_free_voidgate here")
 send("artifact link ship_cargo_recover here")
 send("artifact link ship_hyperscan_1 here")
-send("artifact link ship_anonymity here")
 send("artifact link ship_enemy_detector here")
 send("artifact link stationlink here")
 send("artifact link ship_illusion here")
@@ -566,7 +571,7 @@ sendAll("artifact link efficient_skip_2 here", "artifact link efficient_skip_3 h
           'ship weapon ammo cannons gravitic',
           'ship weapon ammo missiles gravitic',
           'ship weapons',
-          'say reloading Gravtic')</script>
+          'say reloading Gravitic')</script>
 				<command></command>
 				<packageName></packageName>
 				<regex>^rlg$</regex>
@@ -599,7 +604,7 @@ send('ship disembark')</script>
 			<command></command>
 			<packageName></packageName>
 			<regex></regex>
-			<AliasGroup isActive="no" isFolder="yes">
+			<AliasGroup isActive="yes" isFolder="yes">
 				<name>a-b.e.a.s.t.</name>
 				<script></script>
 				<command></command>
@@ -1467,7 +1472,7 @@ end</script>
 					<regex>^dega$</regex>
 				</Alias>
 			</AliasGroup>
-			<AliasGroup isActive="yes" isFolder="yes">
+			<AliasGroup isActive="no" isFolder="yes">
 				<name>a-nanoseer</name>
 				<script></script>
 				<command></command>
@@ -1942,7 +1947,7 @@ else
 end</script>
 					<command></command>
 					<packageName></packageName>
-					<regex>ml1</regex>
+					<regex>^ml1$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
 					<name>musc2</name>
@@ -2005,7 +2010,7 @@ else
 end</script>
 					<command></command>
 					<packageName></packageName>
-					<regex>ml2</regex>
+					<regex>^ml2$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
 					<name>heartrend</name>
@@ -2142,19 +2147,18 @@ end
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
 				<name>terminals</name>
-				<script>local output = "Access Terminals:\n"
-
-local function terminalsArea()
-  table.sort(
-    sym.accessTerminals,
-    function(a, b)
-      if a.area then
-        return a.area &lt; b.area
-      else
-      end
-    end
-  )
-  for _, terminal in ipairs(sym.accessTerminals) do
+				<script>-- prints the known terminals sorted by one field; terminals missing that field go last
+local function showTerminals(field)
+  local list = {}
+  for _, terminal in ipairs(sym.accessTerminals or {}) do list[#list + 1] = terminal end
+  table.sort(list, function(a, b)
+    local x, y = a[field], b[field]
+    if x == nil then return false end
+    if y == nil then return true end
+    return x &lt; y
+  end)
+  local output = "Access Terminals:\n"
+  for _, terminal in ipairs(list) do
     output = output .. "ID: " .. tostring(terminal.id or 0) .. "\n"
     output = output .. "Room: " .. tostring(terminal.room or 0) .. "\n"
     output = output .. "Hacking Level: " .. tostring(terminal.hackingLevel or 0) .. "\n"
@@ -2164,25 +2168,8 @@ local function terminalsArea()
   cecho(output)
 end
 
-local function terminalsLevel()
-  table.sort(
-    sym.accessTerminals,
-    function(a, b)
-      if a.hackingLevel then
-        return a.hackingLevel &lt; b.hackingLevel
-      else
-      end
-    end
-  )
-  for _, terminal in ipairs(sym.accessTerminals) do
-    output = output .. "ID: " .. tostring(terminal.id or 0) .. "\n"
-    output = output .. "Room: " .. tostring(terminal.room or 0) .. "\n"
-    output = output .. "Hacking Level: " .. tostring(terminal.hackingLevel or 0) .. "\n"
-    output = output .. "Area: " .. tostring(terminal.area or 'Unknown') .. "\n"
-    output = output .. "&lt;green&gt;--------------------------&lt;white&gt;\n"
-  end
-  cecho(output)
-end
+local function terminalsArea() showTerminals("area") end
+local function terminalsLevel() showTerminals("hackingLevel") end
 
 --display either sorting by area or by level
 
@@ -2512,8 +2499,9 @@ if class == "Beast" then class = "B.E.A.S.T." end
 local totalp, c = 0, ""
 if class == "Hidden" then
   c = "red"
-else 
-  c = spt.highlighting[class] 
+else
+  -- B.E.A.S.T. is stored under "Beast" in the colour table
+  c = spt.highlighting[class == "B.E.A.S.T." and "Beast" or class] or "white"
 end
 for i,v in pairs(spt.players) do
 	if v.class == class then
@@ -2523,7 +2511,7 @@ for i,v in pairs(spt.players) do
 end
 table.sort(names)
 
-spt_echo("Showing members of &lt;"..class.."&gt;"..class.." &lt;LightSkyBlue&gt;class.")
+spt_echo("Showing members of &lt;"..c.."&gt;"..class.." &lt;LightSkyBlue&gt;class.")
 cecho("\n&lt;DimGrey&gt;"..table.concat(names, ", "))
 cecho("\n\n&lt;DimGrey&gt;Total: &lt;white&gt;"..totalp)
 send(" ")</script>

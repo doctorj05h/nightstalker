@@ -1271,6 +1271,7 @@ function sym.gmcpcharskillsinfo()
   local group = gmcp.Char.Skills.Info.group:title()
   local skill = gmcp.Char.Skills.Info.skill:title()
   local lessons = gmcp.Char.Skills.Info.info:match('(%d+) Lessons')
+  if not sym.skills or not sym.skills[group] then return end
   sym.skills[group].list[#sym.skills[group].list + 1] = {skill, tonumber(lessons)}
   if #sym.skills[group].list == sym.skills[group].maxrank then
     table.sort(sym.skills[group].list, function(a,b) return a[2] &lt; b[2] end)
@@ -1283,9 +1284,11 @@ function sym.gmcpcharskillsinfo()
 end
 
 function sym.haveskill(skill, skillset)
-  local rank = sym.skills[skillset].rank
-  local skill = table.index_of(sym.skills[skillset].list, skill)
-  return skill &lt;= rank
+  local set = sym.skills and sym.skills[skillset]
+  -- skillset not loaded, or its list is still filling in (only sorted once complete)
+  if not set or #set.list &lt; set.maxrank then return false end
+  local index = table.index_of(set.list, skill)
+  return index ~= nil and index &lt;= set.rank
 end
 
 sym.registerevent('fetch groups', 'gmcp.Char.Skills.Groups', 'sym.gmcpcharskillsgroups')
@@ -2840,7 +2843,7 @@ end</script>
         sym.ui.adj.topleft:show()
          sym.ui.adj.topleft:connectToBorder("left")
         sym.ui.adj.bottomleft:show()
-         sym.ui.adj.topleft:connectToBorder("left")
+         sym.ui.adj.bottomleft:connectToBorder("left")
         sym.space.boarded = false
         capacitor_bf = "No"
         engine_bf = "No"
@@ -2963,7 +2966,8 @@ end</script>
 			<script>sym.space = sym.space or {}
 sym.space.flags = sym.space.flags or {}
 sym.space.weapon = sym.space.weapon or {}
-sym.space.weapon.lastfired = sym.space.weapon.lastfired or {}</script>
+-- the last weapon fired is kept outside the weapon list so the fire loops don't treat it as a weapon
+sym.space.weapon.lastfired = nil</script>
 			<eventHandlerList />
 			<Script isActive="yes" isFolder="no">
 				<name>manual ship repair</name>
@@ -3022,14 +3026,14 @@ end</script>
 
 function fireShields()
   for weapon_id, weapon in pairs(sym.space.weapon) do
-    if weapon.ready == "Yes" and shouldFireAtShields(weapon) and sym.space.targetshields then
-      if count &lt; 2 and weapon_id ~= sym.space.weapon.lastfired then
+    if not sym.space.targetshields then break end
+    -- skip weapons that aren't ready or aren't shield weapons instead of stopping at the first one
+    if weapon.ready == "Yes" and shouldFireAtShields(weapon) then
+      if count &lt; 2 and weapon_id ~= sym.space.lastfired then
         send('ship weapon fire ' .. weapon_id .. ' ' .. target)
-        sym.space.weapon.lastfired = weapon_id
+        sym.space.lastfired = weapon_id
         count = count + 1
       end
-    else
-      break
     end
   end
 
@@ -3048,9 +3052,9 @@ function fireHull()
   for weapon_id, weapon in pairs(sym.space.weapon) do
   if not sym.space.targetshields then
     if weapon.ready == "Yes" and shouldFireAtHull(weapon) then
-      if count &lt; 2 and weapon_id ~= sym.space.weapon.lastfired then
+      if count &lt; 2 and weapon_id ~= sym.space.lastfired then
         send('ship weapon fire ' .. weapon_id .. ' ' .. target)
-        sym.space.weapon.lastfired = weapon_id
+        sym.space.lastfired = weapon_id
         count = count + 1
       end
     end
@@ -3283,7 +3287,7 @@ end</script>
     spt.players[name].class = "Hidden"
   end
   if race:find("Hidden") then
-    spt.players[name].class = "Hidden"
+    spt.players[name].race = "Hidden"
   end
   if age:find("Hidden") then
     spt.players[name].age = "Hidden"
@@ -3548,8 +3552,11 @@ end</script>
 					<name>spt_httpGetDone</name>
 					<packageName></packageName>
 					<script>function spt_httpGetDone(_, url, body)
+  -- this event fires for every HTTP request in the profile; only handle SPT's own
+  if type(url) ~= "string" or not url:find("api.starmourn.com/characters.json", 1, true) then return end
+  local ok, t = pcall(yajl.to_value, body)
+  if not ok or type(t) ~= "table" or type(t.characters) ~= "table" then return end
   apiOnlineFound = {}
-  local t = yajl.to_value(body)
   for k, v in pairs(t.characters) do
     table.insert(apiOnlineFound, v.name)
     spt_download(v.name)

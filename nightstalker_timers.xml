@@ -68,7 +68,16 @@ end</script>
 			<time>00:00:00.000</time>
 			<Timer isActive="no" isFolder="no" isTempTimer="no" isOffsetTimer="no">
 				<name>ww blazing</name>
-				<script>if sym.pvp.flags.blazingstacks ~= nil then
+				<script>-- stands in for a player's wetwiring curing blazing, which PvP doesn't show; mobs show their cures, so players only
+local function targetIsPlayer()
+  if not target then return false end
+  for _, p in ipairs(gmcp.Room.Players or {}) do
+    if p.name and p.name:lower() == target:lower() then return true end
+  end
+  return false
+end
+if not targetIsPlayer() then return end
+if sym.pvp.flags.blazingstacks ~= nil then
 if sym.pvp.flags.blazingstacks &gt; 0 then
 sym.pvp.flags.blazingstacks = sym.pvp.flags.blazingstacks - 1
 cecho('\n&lt;red&gt; Currently Blazing\: ' ..sym.pvp.flags.blazingstacks..'\n ')
@@ -82,7 +91,8 @@ end</script>
 			</Timer>
 			<Timer isActive="no" isFolder="no" isTempTimer="no" isOffsetTimer="no">
 				<name>blazing</name>
-				<script>if sym.pvp.flags.blazingstacks ~= nil then
+				<script>-- stacks wear off every 9 seconds on everyone, players and mobs
+if sym.pvp.flags.blazingstacks ~= nil then
 if sym.pvp.flags.blazingstacks &gt; 0 then
 sym.pvp.flags.blazingstacks = sym.pvp.flags.blazingstacks - 1
 cecho('\n&lt;red&gt; Currently Blazing\: ' ..sym.pvp.flags.blazingstacks..'\n ')

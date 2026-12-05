@@ -1243,13 +1243,11 @@ send('ih')</script>
 						<string>^The rotors on .+ begin to whir faster and faster\, until they are blurry with dangerous speed\.</string>
 						<string>^Threshing through the ground\, .+ directly towards .+\, claws extended\.</string>
 						<string>^Tiny particles within .+ link themselves together to form molecule-thin chains of deadly razors\. Ominously\, thecloud begins to spin\.</string>
-						<string>^.+ paws at the ground and lowers its head\, preparing to charge at .+\.</string>
 						<string>^Moving backwards for a moment\, .+ begins to prepare a syringe that .+ pulls from a fleshy fold of .+ body\.</string>
 						<string>^.+ gathers its many legs beneath it and arcs its dripping stinger overhead\, preparing to attack with vicious speed\.</string>
 						<string>^Lifting its huge body up into the air\, .+ rears back in preparation\, acid dripping from its mandibles\.</string>
 						<string>A volatile anomaly's otherworldly, thrumming hum grows all-consuming and it presses on relentlessly, its center crackling with dark energy.</string>
 						<string>An out-of-control FeTek assembly drone's curved beak begins to bob up and down erratically, the welding attachment beginning to glow even brighter.</string>
-						<string>^.+ hauls its body high and it looms above you\, moments from a terrible\, crushing crash\.$</string>
 						<string>A Vihana void crawler's chitin begins to shake, the plates vibrating against one another at a frequency that causes your head to ache as the vibrations sink into your core.</string>
 					</regexCodeList>
 					<regexCodePropertyList>
@@ -1298,10 +1296,8 @@ send('ih')</script>
 						<integer>1</integer>
 						<integer>1</integer>
 						<integer>1</integer>
-						<integer>1</integer>
 						<integer>3</integer>
 						<integer>3</integer>
-						<integer>1</integer>
 						<integer>3</integer>
 					</regexCodePropertyList>
 				</Trigger>
@@ -1465,7 +1461,7 @@ setTriggerStayOpen('info here gag', 0)</script>
 					</Trigger>
 				</Trigger>
 			</TriggerGroup>
-			<TriggerGroup isActive="no" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+			<TriggerGroup isActive="yes" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 				<name>oh-b.e.a.s.t.</name>
 				<script></script>
 				<triggerType>0</triggerType>
@@ -2081,7 +2077,7 @@ tempTimer(5, function() enemyEntangled = false end)</script>
 					</regexCodePropertyList>
 				</Trigger>
 			</TriggerGroup>
-			<TriggerGroup isActive="yes" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+			<TriggerGroup isActive="no" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 				<name>oh-nanoseer</name>
 				<script>limbrotation = limbrotation or 1</script>
 				<triggerType>0</triggerType>
@@ -3732,8 +3728,18 @@ end</script>
 				<name>crewTargetcallD</name>
 				<script>target  =  string.title(matches[3])
 send("st " .. target)
-sym.hunter.class[gmcp.Char.Status.class](sym.target)
-sym.hunter.class[gmcp.Char.Status.class](sym.target)</script>
+-- In Hunting mode the target-set handler already attacks the new target.
+-- Otherwise attack once, after the server confirms the new target.
+if not sym.checkmodule('Hunting') then
+  local handler
+  handler = registerAnonymousEventHandler("gmcp.IRE.Target.Set", function()
+    killAnonymousEventHandler(handler)
+    sym.target = gmcp.IRE.Target.Set
+    sym.hunter.class[gmcp.Char.Status.class](sym.target)
+  end)
+  -- give up if the target never changes (e.g. no such target here)
+  tempTimer(3, function() killAnonymousEventHandler(handler) end)
+end</script>
 				<triggerType>0</triggerType>
 				<conditonLineDelta>0</conditonLineDelta>
 				<mStayOpen>0</mStayOpen>
@@ -3747,7 +3753,7 @@ sym.hunter.class[gmcp.Char.Status.class](sym.target)</script>
 				<regexCodeList>
 					<string>\(Crew\)\:\s+(\w+)\s+says\,\s+\"TARGET\:\s+(\w+)\.\".*</string>
 					<string>\(Crew\)\:\s+(\w+)\s+says\,\s+\"Target\:\s+(\w+)\.\".*</string>
-					<string>^\(Crew\)\:\s+(\w+)\s +says\,\s+\"Target\:\s+\((\d+)\)".*$</string>
+					<string>^\(Crew\)\:\s+(\w+)\s+says\,\s+\"Target\:\s+\((\d+)\)".*$</string>
 				</regexCodeList>
 				<regexCodePropertyList>
 					<integer>1</integer>
@@ -3841,10 +3847,8 @@ escaping = false</script>
 					<colorTriggerBgColor>#000000</colorTriggerBgColor>
 					<regexCodeList>
 						<string>The cracks in the All-Seer's undercarriage begin to expand as you hear the hissing of caustic yellow liquid bubbling out of its orifices.</string>
-						<string>The cracks in the All-Seer's undercarriage begin to expand as you hear the hissing of caustic yellow liquid bubbling out of its orifices.</string>
 					</regexCodeList>
 					<regexCodePropertyList>
-						<integer>3</integer>
 						<integer>3</integer>
 					</regexCodePropertyList>
 				</Trigger>
@@ -4225,7 +4229,7 @@ cecho('\n&lt;blue:black&gt;Astromechs:&lt;white&gt; The &lt;red&gt;'..matches[2]
 			</Trigger>
 			<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 				<name>partial repair completed</name>
-				<script>sym.hunter.flags.astromechs = false
+				<script>sym.space.flags.astromechs = false
 deleteLine()
 cecho('\n&lt;blue:black&gt;Astromechs:&lt;white&gt; The &lt;red&gt;'..matches[2].. ' system&lt;orange&gt; has completed partial repairs.')
 sym.shiprepair()</script>
@@ -4241,7 +4245,7 @@ sym.shiprepair()</script>
 				<colorTriggerBgColor>#000000</colorTriggerBgColor>
 				<regexCodeList>
 					<string>^Astromechs plug into the ship's mainframe and run complex quantum subroutines on the (.+)\, repairing some damage\.$</string>
-					<string>^Astromechs crawl through the (.) armed with hydrospanners and sonic screwdrivers\, repairing some damage\.$</string>
+					<string>^Astromechs crawl through the (.+) armed with hydrospanners and sonic screwdrivers\, repairing some damage\.$</string>
 					<string>^Astromechs clank and skitter through the ship's maintenance ducts while working on the (.+) generators\, repairing some damage\.$</string>
 					<string>^Astromechs weld patch panels to the ship's (.+) plates\, repairing some damage\.$</string>
 					<string>^Astromechs re-attach wires and reorient arrays in the ship's (.+) system\, repairing some damage\.$</string>
@@ -4701,7 +4705,7 @@ end</script>
 				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 					<name>weapon autoassign module</name>
 					<script>if matches[3] == "Interdictor Beam" then
-  send('ship module alias ' .. matches[2] .. ' iterdict')
+  send('ship module alias ' .. matches[2] .. ' interdict')
 elseif
   matches[3] == "Laser Beam I" or matches[3] == "Laser Beam II" or matches[3] == "Laser Beam III"
 then
@@ -4738,26 +4742,6 @@ end</script>
 					<colorTriggerBgColor>#000000</colorTriggerBgColor>
 					<regexCodeList>
 						<string>^Module #(\d+) - \b(.+)\b\s+(Active|Inactive)$</string>
-					</regexCodeList>
-					<regexCodePropertyList>
-						<integer>1</integer>
-					</regexCodePropertyList>
-				</Trigger>
-				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
-					<name>reload</name>
-					<script>send("ship weapon reload "..matches[2])</script>
-					<triggerType>0</triggerType>
-					<conditonLineDelta>0</conditonLineDelta>
-					<mStayOpen>0</mStayOpen>
-					<mCommand></mCommand>
-					<packageName></packageName>
-					<mFgColor>#ff0000</mFgColor>
-					<mBgColor>#ffff00</mBgColor>
-					<mSoundFile></mSoundFile>
-					<colorTriggerFgColor>#000000</colorTriggerFgColor>
-					<colorTriggerBgColor>#000000</colorTriggerBgColor>
-					<regexCodeList>
-						<string>^.+\#(\d+) has 0 ammunition loaded\.$</string>
 					</regexCodeList>
 					<regexCodePropertyList>
 						<integer>1</integer>
@@ -5524,7 +5508,9 @@ end</script>
 			<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="yes" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 				<name>doors and corners</name>
 				<script>send('open door')
-send("open door " ..matches[2])</script>
+if matches[2] then
+  send("open door " .. matches[2])
+end</script>
 				<triggerType>0</triggerType>
 				<conditonLineDelta>0</conditonLineDelta>
 				<mStayOpen>0</mStayOpen>
@@ -6527,7 +6513,7 @@ end</script>
 					</regexCodePropertyList>
 				</Trigger>
 			</TriggerGroup>
-			<TriggerGroup isActive="yes" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+			<TriggerGroup isActive="no" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 				<name>op-nanoseer</name>
 				<script></script>
 				<triggerType>0</triggerType>
@@ -7708,7 +7694,7 @@ end</script>
 					</regexCodePropertyList>
 				</Trigger>
 			</TriggerGroup>
-			<TriggerGroup isActive="no" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+			<TriggerGroup isActive="yes" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 				<name>op-b.e.a.s.t.</name>
 				<script></script>
 				<triggerType>0</triggerType>
@@ -7911,7 +7897,21 @@ tempTimer(
 				</Trigger>
 				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 					<name>doused removed</name>
-					<script>sym.hunter.flags.doused = false</script>
+					<script>sym.hunter.flags.doused = false
+-- your own ignition: one ignition from 0 stacks scans as "heavily blazing" (3-4), so count it as 3.
+-- suit examine corrects the count if this drifts.
+local IGNITE_STACKS = 3
+local function squash(s) return (tostring(s or ""):lower():gsub("%s", "")) end
+if target and squash(target) ~= "" and squash(matches[2]):find(squash(target), 1, true) then
+  sym.pvp.flags.blazingstacks = (sym.pvp.flags.blazingstacks or 0) + IGNITE_STACKS
+  -- the game follows this line with one subsystem hit per stack applied (after your burn's
+  -- thermal gun damage); those are counted here, so the subsystem trigger skips that many
+  sym.pvp.flags.ignitionburst = IGNITE_STACKS
+  tempTimer(2, function() sym.pvp.flags.ignitionburst = 0 end)
+  sym.pvp.flags.blazingstacks = math.min(20, sym.pvp.flags.blazingstacks) -- max 20 stacks
+  enableTimer('blazing') -- stacks wear off every 9s
+  cecho('\n&lt;red&gt; Currently Blazing\: ' .. sym.pvp.flags.blazingstacks .. '\n ')
+end</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>
 					<mStayOpen>0</mStayOpen>
@@ -7923,7 +7923,7 @@ tempTimer(
 					<colorTriggerFgColor>#000000</colorTriggerFgColor>
 					<colorTriggerBgColor>#000000</colorTriggerBgColor>
 					<regexCodeList>
-						<string>^You ignite the plasma accelerant on .+ flesh\, consuming the accelerant to ignite a terrifying blaze\.</string>
+						<string>^You ignite the plasma accelerant on (.+)'s flesh\, consuming the accelerant to ignite a terrifying blaze\.</string>
 					</regexCodeList>
 					<regexCodePropertyList>
 						<integer>1</integer>
@@ -7987,9 +7987,13 @@ tempTimer(
 					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="yes" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 						<name>doused blaze</name>
 						<script>local burnee = matches[2]
-if burnee:lower():find(target:lower():gsub("%s", "")) then
+-- compare without spaces on both sides so multi-word mob names match too
+local function squash(s) return (tostring(s or ""):lower():gsub("%s", "")) end
+if target and squash(target) ~= "" and squash(burnee):find(squash(target), 1, true) then
   sym.hunter.flags.doused = false
   sym.pvp.flags.blazingstacks = sym.pvp.flags.blazingstacks + 2
+  sym.pvp.flags.blazingstacks = math.min(20, sym.pvp.flags.blazingstacks) -- max 20 stacks
+  enableTimer('blazing') -- stacks wear off every 9s
   cecho('\n&lt;red&gt; Currently Blazing\: ' .. sym.pvp.flags.blazingstacks .. '\n ')
 end</script>
 						<triggerType>0</triggerType>
@@ -8011,8 +8015,14 @@ end</script>
 					</Trigger>
 					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="yes" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 						<name>blazing single stack</name>
-						<script>sym.pvp.flags.blazingstacks = sym.pvp.flags.blazingstacks + 1
-cecho('\n&lt;red&gt; Currently Blazing\: ' .. sym.pvp.flags.blazingstacks .. '\n ')</script>
+						<script>-- only counts when it's your target being burned
+local function squash(s) return (tostring(s or ""):lower():gsub("%s", "")) end
+if target and squash(target) ~= "" and squash(matches[2]):find(squash(target), 1, true) then
+  sym.pvp.flags.blazingstacks = sym.pvp.flags.blazingstacks + 1
+  sym.pvp.flags.blazingstacks = math.min(20, sym.pvp.flags.blazingstacks) -- max 20 stacks
+  enableTimer('blazing') -- stacks wear off every 9s
+  cecho('\n&lt;red&gt; Currently Blazing\: ' .. sym.pvp.flags.blazingstacks .. '\n ')
+end</script>
 						<triggerType>0</triggerType>
 						<conditonLineDelta>0</conditonLineDelta>
 						<mStayOpen>0</mStayOpen>
@@ -8024,7 +8034,112 @@ cecho('\n&lt;red&gt; Currently Blazing\: ' .. sym.pvp.flags.blazingstacks .. '\n
 						<colorTriggerFgColor>#000000</colorTriggerFgColor>
 						<colorTriggerBgColor>#000000</colorTriggerBgColor>
 						<regexCodeList>
-							<string>^.+ fires a burst of super-heated plasma to burn .+'s flesh\.$</string>
+							<string>^.+ fires a burst of super-heated plasma to burn (.+)'s flesh\.$</string>
+						</regexCodeList>
+						<regexCodePropertyList>
+							<integer>1</integer>
+						</regexCodePropertyList>
+					</Trigger>
+					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+						<name>target cured blazing</name>
+						<script>-- "cured some of the effects" removes one stack; "cured the effects" clears it.
+-- Your own cures start with "You have cured", so they never match.
+local function squash(s) return (tostring(s or ""):lower():gsub("%s", "")) end
+if target and squash(target) ~= "" and squash(matches[2]):find(squash(target), 1, true) then
+  if line:find("cured some of the effects", 1, true) then
+    sym.pvp.flags.blazingstacks = math.max(0, (sym.pvp.flags.blazingstacks or 0) - 1)
+  else
+    sym.pvp.flags.blazingstacks = 0
+  end
+  cecho('\n&lt;red&gt; Currently Blazing\: ' .. sym.pvp.flags.blazingstacks .. '&lt;white&gt; (cured)\n ')
+end</script>
+						<triggerType>0</triggerType>
+						<conditonLineDelta>0</conditonLineDelta>
+						<mStayOpen>0</mStayOpen>
+						<mCommand></mCommand>
+						<packageName></packageName>
+						<mFgColor>#ff0000</mFgColor>
+						<mBgColor>#ffff00</mBgColor>
+						<mSoundFile></mSoundFile>
+						<colorTriggerFgColor>#000000</colorTriggerFgColor>
+						<colorTriggerBgColor>#000000</colorTriggerBgColor>
+						<regexCodeList>
+							<string>^(.+) has cured some of the effects of Blazing\.$</string>
+							<string>^(.+) has cured the effects of Blazing\.$</string>
+						</regexCodeList>
+						<regexCodePropertyList>
+							<integer>1</integer>
+							<integer>1</integer>
+						</regexCodePropertyList>
+					</Trigger>
+					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+						<name>suit examine start</name>
+						<script>-- remember who is being scanned; if the scan shows no blazing line, they have 0 stacks
+sym.pvp.flags.examining = matches[2]
+tempTimer(0.5, function()
+  if sym.pvp.flags.examining then
+    local function squash(s) return (tostring(s or ""):lower():gsub("%s", "")) end
+    if target and squash(target) ~= "" and squash(sym.pvp.flags.examining):find(squash(target), 1, true) then
+      if (sym.pvp.flags.blazingstacks or 0) ~= 0 then
+        cecho('\n&lt;red&gt; Suit examine: no blazing&lt;white&gt; (tracker ' .. sym.pvp.flags.blazingstacks .. ' -&gt; 0)\n ')
+      end
+      sym.pvp.flags.blazingstacks = 0
+    end
+    sym.pvp.flags.examining = nil
+  end
+end)</script>
+						<triggerType>0</triggerType>
+						<conditonLineDelta>0</conditonLineDelta>
+						<mStayOpen>0</mStayOpen>
+						<mCommand></mCommand>
+						<packageName></packageName>
+						<mFgColor>#ff0000</mFgColor>
+						<mBgColor>#ffff00</mBgColor>
+						<mSoundFile></mSoundFile>
+						<colorTriggerFgColor>#000000</colorTriggerFgColor>
+						<colorTriggerBgColor>#000000</colorTriggerBgColor>
+						<regexCodeList>
+							<string>^You: Suit Examine -&gt; (.+)\.$</string>
+						</regexCodeList>
+						<regexCodePropertyList>
+							<integer>1</integer>
+						</regexCodePropertyList>
+					</Trigger>
+					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+						<name>suit examine blazing resync</name>
+						<script>-- suit examine shows blazing in tiers: put the tracked count inside the tier it shows
+sym.pvp.flags.examining = nil
+local tiers = {
+  ["lightly blazing"] = {1, 2},
+  ["heavily blazing"] = {3, 4},
+  ["covered in blazing plasma"] = {5, 6},
+  ["completely engulfed in blazing plasma"] = {7, 20},
+}
+local function squash(s) return (tostring(s or ""):lower():gsub("%s", "")) end
+if not (target and squash(target) ~= "" and squash(matches[2]):find(squash(target), 1, true)) then return end
+local tier = tiers[matches[3]]
+local before = sym.pvp.flags.blazingstacks or 0
+local after = math.max(before, tier[1])
+if tier[2] then after = math.min(after, tier[2]) end
+sym.pvp.flags.blazingstacks = after
+local range = tier[2] and (tier[1] .. '-' .. tier[2]) or (tier[1] .. '+')
+if after ~= before then
+  cecho('\n&lt;red&gt; Suit examine: ' .. matches[3] .. ' (' .. range .. ')&lt;white&gt; tracker ' .. before .. ' -&gt; ' .. after .. '\n ')
+else
+  cecho('\n&lt;red&gt; Suit examine: ' .. matches[3] .. ' (' .. range .. ')&lt;white&gt; tracker ' .. after .. ' agrees\n ')
+end</script>
+						<triggerType>0</triggerType>
+						<conditonLineDelta>0</conditonLineDelta>
+						<mStayOpen>0</mStayOpen>
+						<mCommand></mCommand>
+						<packageName></packageName>
+						<mFgColor>#ff0000</mFgColor>
+						<mBgColor>#ffff00</mBgColor>
+						<mSoundFile></mSoundFile>
+						<colorTriggerFgColor>#000000</colorTriggerFgColor>
+						<colorTriggerBgColor>#000000</colorTriggerBgColor>
+						<regexCodeList>
+							<string>^The illumination also shows that (.+) is (lightly blazing|heavily blazing|covered in blazing plasma|completely engulfed in blazing plasma)</string>
 						</regexCodeList>
 						<regexCodePropertyList>
 							<integer>1</integer>
@@ -8032,7 +8147,15 @@ cecho('\n&lt;red&gt; Currently Blazing\: ' .. sym.pvp.flags.blazingstacks .. '\n
 					</Trigger>
 					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 						<name>reset blazing</name>
-						<script>--sym.pvp.flags.blazingstacks = 0</script>
+						<script>-- conflagrate only takes hold at 6+ stacks, so a failed torrent on your target means it has 5 or fewer
+local function squash(s) return (tostring(s or ""):lower():gsub("%s", "")) end
+if target and squash(target) ~= "" and squash(line):find(squash(target), 1, true) then
+  local before = sym.pvp.flags.blazingstacks or 0
+  if before &gt; 5 then
+    sym.pvp.flags.blazingstacks = 5
+    cecho('\n&lt;red&gt; Conflagrate failed: under 6 stacks&lt;white&gt; (tracker ' .. before .. ' -&gt; 5)\n ')
+  end
+end</script>
 						<triggerType>0</triggerType>
 						<conditonLineDelta>0</conditonLineDelta>
 						<mStayOpen>0</mStayOpen>
@@ -8402,12 +8525,12 @@ elseif matches[3] == "maimed" then
   cecho('\n&lt;orange&gt;Target: &lt;' .. c .. '&gt;' .. target .. ' &lt;orange&gt;&lt;b&gt;' .. matches[3]:gsub(' ', ' #').. '&lt;/b&gt;&lt;white&gt; ' ..gmcp.IRE.Target.Info.hpperc)
 elseif matches[3] == "critically wounded" then
   cecho('\n&lt;orange&gt;Target: &lt;' .. c .. '&gt;' .. target .. ' &lt;red&gt;&lt;b&gt;' .. matches[3]:gsub(' ', ' ').. '&lt;/b&gt;&lt;white&gt; ' ..gmcp.IRE.Target.Info.hpperc)
-    if sym.pvp.flags.unstoppable and not sym.checkmodule('Hunting') then
+    if gmcp.Char.Status.class == 'Fury' and sym.hunter.flags.unstoppable and not sym.checkmodule('Hunting') and dir[1] then
     send('rage throw '.. target .. ' ' .. dir[1])
     end
 else
   cecho('\n&lt;orange&gt;Target: &lt;' .. c .. '&gt;' .. target .. ' &lt;white&gt;&lt;b&gt;' .. matches[3]:gsub(' ', ' #').. '&lt;/b&gt; ' ..gmcp.IRE.Target.Info.hpperc)
-    if sym.pvp.flags.unstoppable and not sym.checkmodule('Hunting') then
+    if gmcp.Char.Status.class == 'Fury' and sym.hunter.flags.unstoppable and not sym.checkmodule('Hunting') and dir[1] then
     send('rage throw '.. target .. ' ' .. dir[1])
     end
 end
@@ -8699,6 +8822,9 @@ end</script>
 					<name>subsystem dealt track</name>
 					<script>deleteLine()
 possibleStacks = possibleStacks or 0
+-- compare without spaces on both sides so multi-word mob names match too
+local function squash(s) return (tostring(s or ""):lower():gsub("%s", "")) end
+local isTarget = target and squash(target) ~= "" and squash(matches[4]):find(squash(target), 1, true)
 sym.hunter.flags.subsysdealt = tonumber(matches[2])
 sym.hunter.flags.lastsubsys = matches[3]
 cecho("\n&lt;white&gt; &lt;dark_orchid&gt;Subsys&lt;white&gt;: &lt;pink&gt;&lt;b&gt;"..matches[2].. "&lt;/b&gt; &lt;white&gt;" ..matches[3])
@@ -8724,7 +8850,7 @@ else
   if healthPercentage &lt;= 25 then
     color = "&lt;red&gt;"
   end
-  if matches[4]:lower():find(target:lower():gsub("%s", "")) then
+  if isTarget then
  cecho(color .. " Subsys: " .. healthPercentage .. "\% &lt;white&gt;" .. matches[3])
  if sym.hunter.flags.lastsubsys == "internal" and (sym.hunter.flags.lastdamage == 'draining kith') and string.find(gmcp.Room.Info.area, 'Vihana') then
   possibleStacks = possibleStacks + 1
@@ -8732,8 +8858,17 @@ end
 end
 end
 
-if sym.hunter.flags.subsysdealt &lt; 100 and sym.hunter.flags.lastsubsys == "muscular" and (sym.hunter.flags.lastdamage == 'thermal gun' or sym.hunter.flags.lastdamage == 'thermal tech' or sym.hunter.flags.lastdamage == 'thermal melee') then
+-- the hits that follow your ignition (after your burn's thermal gun damage) were already counted there
+local burstHit = false
+if isTarget and (sym.pvp.flags.ignitionburst or 0) &gt; 0 and sym.hunter.flags.lastsubsys == "muscular" and sym.hunter.flags.lastdamage == 'thermal gun' then
+  sym.pvp.flags.ignitionburst = sym.pvp.flags.ignitionburst - 1
+  burstHit = true
+end
+-- only hits on your target add a blazing stack
+if isTarget and not burstHit and sym.hunter.flags.subsysdealt &lt; 100 and sym.hunter.flags.lastsubsys == "muscular" and (sym.hunter.flags.lastdamage == 'thermal gun' or sym.hunter.flags.lastdamage == 'thermal tech' or sym.hunter.flags.lastdamage == 'thermal melee') then
   sym.pvp.flags.blazingstacks = sym.pvp.flags.blazingstacks + 1
+  sym.pvp.flags.blazingstacks = math.min(20, sym.pvp.flags.blazingstacks) -- max 20 stacks
+  enableTimer('blazing') -- stacks wear off every 9s
   cecho('\n&lt;red&gt; Currently Blazing\: ' .. sym.pvp.flags.blazingstacks .. '&lt;orange&gt; Burns&lt;white&gt;:&lt;yellow&gt; '..sym.pvp.flags.burns)
 end
 
@@ -8855,7 +8990,9 @@ end</script>
 			<TriggerGroup isActive="yes" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 				<name>cover</name>
 				<script>isProp = isProp or {}
-allProps = allProps or {}</script>
+allProps = allProps or {}
+coverProps = coverProps or {}
+flipProps = flipProps or {}</script>
 				<triggerType>0</triggerType>
 				<conditonLineDelta>0</conditonLineDelta>
 				<mStayOpen>0</mStayOpen>
@@ -8878,7 +9015,10 @@ allProps = allProps or {}</script>
     table.insert(coverProps, item.id)
     table.insert(allProps, item.id)
   elseif item.id == matches[2] and string.find(matches[5], "[S]") then
-    coverProps.item.id = nil
+    -- prop can no longer be used as cover: drop it from coverProps
+    for k = #coverProps, 1, -1 do
+      if coverProps[k] == item.id then table.remove(coverProps, k) end
+    end
   elseif item.id == matches[2] and string.find(matches[5], "[XFCYLSERI]") then
     table.insert(isProp, item.id)
     table.insert(allProps, item.id)
