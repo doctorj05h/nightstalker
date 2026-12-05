@@ -309,7 +309,8 @@ local defaultIgnore = {
   "wares", "list", "credits", "bal", "balance", "def", "defs", "skills", "ab", "abilities",
   "config", "ships", "welcomeback", "quests", "affs", "diag", "rest", "sleep", "wake",
   "stand", "sit", "wield", "unwield", "wear", "remove", "get", "drop", "put", "give",
-  "queue", "station transfer list", "gatewarp list",
+  "queue", "open", "close", "unlock", "lock", "knock",
+  "station transfer list", "gatewarp list",
 }
 
 local directions = {}
@@ -721,7 +722,8 @@ function T.onExitLine(list)
   local names = {}
   list = list:gsub(" and ", ", ")
   for name in list:gmatch("[^,]+") do
-    name = trim(name):lower()
+    -- doors show their state: "north (open)", "southeast (closed)"
+    name = trim(trim(name):lower():gsub("%s*%b()", ""))
     if name ~= "" and not directions[name] then names[#names + 1] = name end
   end
   if #names == 0 then return end
