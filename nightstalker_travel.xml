@@ -376,6 +376,7 @@ local defaultIgnore = {
   "key lift", "exit lift",
   -- go back to a remembered spot from anywhere: never a fixed exit
   "return", "ship return", "workshop return", "recall",
+  "cosmpiercer cache return", "hab return", "habitation return", "station return",
   "mark", "o mark",   -- Exploration / Oblivion Mark: MARK SET, MARK RETURN, O MARK RETURN
   "station transfer list", "gatewarp list",
 }
@@ -907,10 +908,19 @@ end
 function T.onRoom()
   local info = gmcp.Room and gmcp.Room.Info
   local num = info and tonumber(info.num)
-  if not num or num == -1 or num == T.room then return end
+  if not num or num == T.room then return end
   T.room = num
   T.fail = {}
   if not T.data then return end
+
+  -- Ships and other unmapped places report room numbers below 1: nothing to
+  -- learn there, and the trip that follows starts fresh.
+  if num &lt; 1 then
+    T.anchor = nil
+    T.sent = {}
+    T.lastMove = nil
+    return
+  end
 
   -- Dead (or just died): waking up in a cloning tank is not travel.
   local vitals = gmcp.Char and gmcp.Char.Vitals
