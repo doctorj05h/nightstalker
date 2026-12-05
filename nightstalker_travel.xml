@@ -97,6 +97,8 @@ if cmd == "" or cmd == "help" then
   &lt;yellow&gt;ntr ignore CMD          &lt;reset&gt;never treat CMD (or a first word) as movement
   &lt;yellow&gt;ntr unignore CMD        &lt;reset&gt;undo that
   &lt;yellow&gt;ntr ignored             &lt;reset&gt;list ignored commands
+  &lt;yellow&gt;ntr moves               &lt;reset&gt;list movement abilities (DASH etc.), never learned
+  &lt;yellow&gt;ntr move add|remove VERB&lt;reset&gt; e.g. ntr move add sprint
   &lt;yellow&gt;ntr hints on|off        &lt;reset&gt;point out unmapped exits in room descriptions
   &lt;yellow&gt;ntr transit             &lt;reset&gt;list transit rooms (shuttle cabins passed through mid-trip)
   &lt;yellow&gt;ntr transit add|remove ROOM&lt;reset&gt;
@@ -197,6 +199,22 @@ elseif cmd == "ignored" then
   for k in pairs(T.data.ignore) do list[#list + 1] = k end
   table.sort(list)
   echo("Never learned: " .. table.concat(list, ", "))
+elseif cmd == "moves" or cmd == "move" then
+  local action, verb = rest:match("^(%a*)%s*(.-)$")
+  action = (action or ""):lower()
+  verb = (verb or ""):lower()
+  if (action == "add" or action == "remove") and verb ~= "" then
+    T.data.moveVerbs[verb] = action == "add" or false
+    T.save()
+    if action == "add" then T.purgeMovement() end
+    echo(string.format("'%s DIRECTION' %s.", verb,
+      action == "add" and "now counts as normal movement" or "no longer counts as movement"))
+  else
+    local list = {}
+    for k, on in pairs(T.data.moveVerbs) do if on then list[#list + 1] = k end end
+    table.sort(list)
+    echo("Movement abilities (VERB DIRECTION is never learned): " .. table.concat(list, ", "))
+  end
 elseif cmd == "hints" then
   T.data.settings.hints = rest:lower() ~= "off"
   T.save()
@@ -270,6 +288,12 @@ local function defaults()
     },
     -- Commands (or first words of commands) that never move you.
     ignore = {},
+    -- Abilities that move you in a direction ("dash w", "sprint ne"): they can
+    -- cover several rooms, so they are ordinary movement, never special exits.
+    moveVerbs = {
+      dash = true, sprint = true, run = true, charge = true, flee = true, retreat = true,
+      tumble = true, swim = true, crawl = true, glide = true, ["lead caravan"] = true,
+    },
     learned = {},
     -- Rooms you pass through mid-trip (e.g. the luxury transport shuttle).
     -- They're also registered as mapper "ferry rooms" so speedwalks don't go off path.
@@ -339,7 +363,16 @@ function T.specialExits(room)
   return list
 end
 
-function T.isDirection(cmd) return directions[cmd:lower()] or false end
+-- "w", "west", or a movement ability plus a direction ("dash w")
+function T.isDirection(cmd)
+  local l = cmd:lower()
+  if directions[l] then return true end
+  if not T.data then return false end
+  -- "dash ..." in any form is never a special exit
+  if T.data.moveVerbs[l:match("^(%S+)") or ""] then return true end
+  local verb, dir = l:match("^(.-)%s+(%S+)$")
+  return (verb and directions[dir] and T.data.moveVerbs[verb]) or false
+end
 
 function T.isIgnored(cmd)
   local l = cmd:lower()
@@ -370,6 +403,7 @@ function T.load()
     if saved.ignore then data.ignore = saved.ignore end
     if saved.learned then data.learned = saved.learned end
     for id, v in pairs(saved.transit or {}) do data.transit[id] = v or nil end
+    for verb, v in pairs(saved.moveVerbs or {}) do data.moveVerbs[verb] = v or nil end
   end
   T.data = data
 end
@@ -485,7 +519,29 @@ local function looksLikeTransit(num, info)
   return next(getRoomExits(num) or {}) == nil and next(getSpecialExits(num) or {}) == nil
 end
 
+-- drop anything learned before a movement ability was known as one
+function T.purgeMovement()
+  local removed = 0
+  localOnly(function()
+    for i = #T.data.learned, 1, -1 do
+      local l = T.data.learned[i]
+      if T.isDirection(l.raw) then
+        removeSpecialExit(l.from, l.exit)
+        table.remove(T.data.learned, i)
+        removed = removed + 1
+      end
+    end
+  end)
+  if removed &gt; 0 then
+    T.save()
+    clearPathCache()
+    echo(string.format("Removed %d learned exit%s made with movement abilities such as DASH.",
+      removed, removed == 1 and "" or "s"))
+  end
+end
+
 function T.reapply(quiet)
+  T.purgeMovement()
   T.registerFerries()
   T.original = {}
   T.applyLearned(quiet)
