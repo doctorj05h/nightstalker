@@ -37,6 +37,26 @@
 					<integer>1</integer>
 				</regexCodePropertyList>
 			</Trigger>
+			<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+				<name>Game speedwalk action</name>
+				<script>sym.travel.onSend(nil, matches[2]:lower())</script>
+				<triggerType>0</triggerType>
+				<conditonLineDelta>0</conditonLineDelta>
+				<mStayOpen>0</mStayOpen>
+				<mCommand></mCommand>
+				<packageName></packageName>
+				<mFgColor>#ff0000</mFgColor>
+				<mBgColor>#ffff00</mBgColor>
+				<mSoundFile></mSoundFile>
+				<colorTriggerFgColor>#000000</colorTriggerFgColor>
+				<colorTriggerBgColor>#000000</colorTriggerBgColor>
+				<regexCodeList>
+					<string>^Speedwalking action: (.+)$</string>
+				</regexCodeList>
+				<regexCodePropertyList>
+					<integer>1</integer>
+				</regexCodePropertyList>
+			</Trigger>
 		</TriggerGroup>
 	</TriggerPackage>
 	<TimerPackage />
@@ -78,6 +98,9 @@ if cmd == "" or cmd == "help" then
   &lt;yellow&gt;ntr unignore CMD        &lt;reset&gt;undo that
   &lt;yellow&gt;ntr ignored             &lt;reset&gt;list ignored commands
   &lt;yellow&gt;ntr hints on|off        &lt;reset&gt;point out unmapped exits in room descriptions
+  &lt;yellow&gt;ntr transit             &lt;reset&gt;list transit rooms (shuttle cabins passed through mid-trip)
+  &lt;yellow&gt;ntr transit add|remove ROOM&lt;reset&gt;
+                            mark a room (default: this one)
   &lt;yellow&gt;ntr apply               &lt;reset&gt;re-apply learned exits and weights now
 ]])
 elseif cmd == "status" then
@@ -178,6 +201,20 @@ elseif cmd == "hints" then
   T.data.settings.hints = rest:lower() ~= "off"
   T.save()
   echo("Hints " .. (T.data.settings.hints and "on" or "off") .. ".")
+elseif cmd == "transit" then
+  local action, id = rest:match("^(%a*)%s*(%d*)$")
+  action = (action or ""):lower()
+  id = tonumber(id) or T.room
+  if action == "add" or action == "remove" then
+    if not id or not roomExists(id) then echo("Which room? ntr transit " .. action .. " ROOM") return end
+    T.setTransit(id, action == "add")
+    echo(string.format("%s %s a transit room.", T.roomLabel(id), action == "add" and "is now" or "is no longer"))
+  else
+    echo("Transit rooms (also registered as mapper ferry rooms):")
+    for tid, on in pairs(T.data.transit) do
+      if on then cecho("  " .. T.roomLabel(tid) .. "\n") end
+    end
+  end
 elseif cmd == "apply" then
   T.reapply(false)
 else
@@ -234,6 +271,9 @@ local function defaults()
     -- Commands (or first words of commands) that never move you.
     ignore = {},
     learned = {},
+    -- Rooms you pass through mid-trip (e.g. the luxury transport shuttle).
+    -- They're also registered as mapper "ferry rooms" so speedwalks don't go off path.
+    transit = { [7840] = true, [414] = true },
   }
 end
 
@@ -329,6 +369,7 @@ function T.load()
     if saved.categories then data.categories = saved.categories end
     if saved.ignore then data.ignore = saved.ignore end
     if saved.learned then data.learned = saved.learned end
+    for id, v in pairs(saved.transit or {}) do data.transit[id] = v or nil end
   end
   T.data = data
 end
@@ -415,7 +456,37 @@ function T.applyLearned(quiet)
   return added
 end
 
+-- ---------------------------------------------------------------------------
+-- Transit rooms
+-- ---------------------------------------------------------------------------
+function T.isTransit(num)
+  return (T.data and T.data.transit[num]) or (mmp and mmp.ferry_rooms and mmp.ferry_rooms[num]) or false
+end
+
+-- tell the mapper not to treat these as "off the path" (memory only, nothing is uploaded)
+function T.registerFerries()
+  if not (mmp and mmp.ferry_rooms and T.data) then return end
+  -- let the mapper load its own list first; it only does so while the list is empty
+  if mmp.ferriesfix and next(mmp.ferry_rooms) == nil then mmp.ferriesfix() end
+  for id in pairs(T.data.transit) do mmp.ferry_rooms[id] = true end
+end
+
+function T.setTransit(num, on)
+  T.data.transit[num] = on and true or false
+  if mmp and mmp.ferry_rooms and not on then mmp.ferry_rooms[num] = nil end
+  T.save()
+  T.registerFerries()
+end
+
+local function looksLikeTransit(num, info)
+  -- only when the game explicitly reports no exits
+  if type(info.exits) ~= "table" or next(info.exits) then return false end
+  if not roomExists(num) then return false end
+  return next(getRoomExits(num) or {}) == nil and next(getSpecialExits(num) or {}) == nil
+end
+
 function T.reapply(quiet)
+  T.registerFerries()
   T.original = {}
   T.applyLearned(quiet)
   T.applyWeights(quiet)
@@ -548,23 +619,41 @@ function T.onSend(_, cmd)
   if #T.sent &gt; 40 then table.remove(T.sent, 1) end
 end
 
+-- the last command sent from a room that could have moved us out of it
+local function findCandidate(log, from)
+  for i = #log, 1, -1 do
+    local c = log[i]
+    if c.room == from and not T.isIgnored(c.cmd) then
+      if T.isDirection(c.cmd) then return nil end
+      return c
+    end
+  end
+end
+
 function T.onRoom()
   local info = gmcp.Room and gmcp.Room.Info
   local num = info and tonumber(info.num)
   if not num or num == -1 or num == T.room then return end
-  local from = T.room
   T.room = num
+  if not T.data then return end
+
+  -- Passing through a shuttle cabin: keep the trip open until we land somewhere real.
+  if T.isTransit(num) then return end
+  if T.anchor and looksLikeTransit(num, info) and findCandidate(T.sent, T.anchor) then
+    T.setTransit(num, true)
+    echo(string.format("Treating %s as a transit room (no exits, reached mid-trip). &lt;DimGrey&gt;NTR TRANSIT to review.",
+      roomLabel(num)))
+    return
+  end
+
+  local from = T.anchor
+  T.anchor = num
   local log = T.sent
   T.sent = {}
-  if not from or not T.data or T.data.settings.learnMode == "off" then return end
+  if not from or from == num or T.data.settings.learnMode == "off" then return end
 
-  -- the last command sent from the old room that could have moved us
-  local cand
-  for i = #log, 1, -1 do
-    local c = log[i]
-    if c.room == from and not T.isIgnored(c.cmd) then cand = c break end
-  end
-  if not cand or T.isDirection(cand.cmd) then return end
+  local cand = findCandidate(log, from)
+  if not cand then return end
   local elapsed = getEpoch() - cand.time
   if elapsed &gt; T.data.settings.learnWindow then return end
   T.consider(from, num, cand.cmd, elapsed)
@@ -619,7 +708,10 @@ T.handlers = {
 }
 
 T.load()
-if gmcp and gmcp.Room and gmcp.Room.Info then T.room = tonumber(gmcp.Room.Info.num) end
+if gmcp and gmcp.Room and gmcp.Room.Info then
+  T.room = tonumber(gmcp.Room.Info.num)
+  if T.room and not T.isTransit(T.room) then T.anchor = T.room end
+end
 queueReapply()
 </script>
 			<eventHandlerList />
