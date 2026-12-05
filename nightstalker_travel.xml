@@ -214,12 +214,12 @@ elseif cmd == "ignore" then
   if rest == "" then echo("Usage: ntr ignore COMMAND") return end
   T.addIgnore(rest)
 elseif cmd == "unignore" then
-  T.data.ignore[rest:lower()] = nil
+  T.data.ignore[rest:lower()] = false
   T.save()
   echo("'" .. rest .. "' can be learned again.")
 elseif cmd == "ignored" then
   local list = {}
-  for k in pairs(T.data.ignore) do list[#list + 1] = k end
+  for k, on in pairs(T.data.ignore) do if on then list[#list + 1] = k end end
   table.sort(list)
   echo("Never learned: " .. table.concat(list, ", "))
 elseif cmd == "moves" or cmd == "move" then
@@ -352,6 +352,8 @@ local defaultIgnore = {
   "config", "ships", "welcomeback", "quests", "affs", "diag", "rest", "sleep", "wake",
   "stand", "sit", "wield", "unwield", "wear", "remove", "get", "drop", "put", "give",
   "queue", "open", "close", "unlock", "lock", "knock",
+  -- lift cars: floor choice then EXIT LIFT; the mapper's lift script handles these
+  "key lift", "exit lift",
   "station transfer list", "gatewarp list",
 }
 
@@ -417,10 +419,16 @@ function T.isDirection(cmd)
   return (verb and directions[dir] and T.data.moveVerbs[verb]) or false
 end
 
+-- ignored if the whole command, its first word, or a multi-word entry it
+-- starts with ("key lift" covers "key lift stop 3") is on the list
 function T.isIgnored(cmd)
   local l = cmd:lower()
   local ig = T.data.ignore
-  return ig[l] or ig[l:match("^(%S+)") or ""] or false
+  if ig[l] or ig[l:match("^(%S+)") or ""] then return true end
+  for k, on in pairs(ig) do
+    if on and k:find(" ", 1, true) and l:sub(1, #k + 1) == k .. " " then return true end
+  end
+  return false
 end
 
 -- Strip server-side queueing so "queue add eqbal enter shuttle" learns "enter shuttle"
@@ -443,7 +451,8 @@ function T.load()
     table.load(T.file, saved)
     for k, v in pairs(saved.settings or {}) do data.settings[k] = v end
     if saved.categories then data.categories = saved.categories end
-    if saved.ignore then data.ignore = saved.ignore end
+    -- merge, so defaults added in later versions still apply; false = unignored by you
+    for k, v in pairs(saved.ignore or {}) do data.ignore[k] = v end
     if saved.learned then data.learned = saved.learned end
     for id, v in pairs(saved.transit or {}) do data.transit[id] = v or nil end
     for verb, v in pairs(saved.moveVerbs or {}) do data.moveVerbs[verb] = v or nil end
@@ -836,15 +845,16 @@ local function isNeighbour(from, to)
 end
 
 -- "Speedwalking action: GATEWARP TRANSFER aleph" from the game's own PATH TRACK.
--- For instant moves (gatewarps, nanites) the game sends the new room's GMCP
--- BEFORE this line, so it describes the move that just happened, not the next.
--- For slow ones (station transfers) it arrives before the trip starts.
+-- For instant moves (gatewarps, teleporters) the game sends the new room's GMCP
+-- BEFORE this line, in the same burst as the room description: no prompt has
+-- arrived since the room changed, so it describes the move that just happened.
+-- An action for the NEXT move (e.g. a station transfer request) only comes
+-- after the arrival's prompt.
 function T.onGameAction(cmd)
   cmd = trim(cmd):lower()
   local m = T.lastMove
-  if T.data and m and m.from and not m.explained and m.to == T.room
-      and getEpoch() - m.time &lt; 1.5 and not isNeighbour(m.from, m.to)
-      and not T.exitFor(m.to, cmd)   -- a known exit from here is the NEXT move
+  if T.data and m and m.from and not m.explained and not m.prompted and m.to == T.room
+      and getEpoch() - m.time &lt; 5 and not isNeighbour(m.from, m.to)
       and not T.isIgnored(cmd) and not T.isDirection(cmd) then
     m.explained = true
     if T.data.settings.learnMode ~= "off" then T.consider(m.from, m.to, cmd) end
@@ -886,7 +896,9 @@ function T.onRoom()
   local log = T.sent
   T.sent = {}
   local cand = from and findCandidate(log, from)
-  T.lastMove = { from = from, to = num, time = getEpoch(), explained = cand and true or false }
+  local move = { from = from, to = num, time = getEpoch(), explained = cand and true or false }
+  T.lastMove = move
+  tempPromptTrigger(function() move.prompted = true end, 1)
   if not from or from == num or T.data.settings.learnMode == "off" then return end
   if not cand then return end
   local elapsed = getEpoch() - cand.time
