@@ -39,7 +39,7 @@
 			</Trigger>
 			<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 				<name>Game speedwalk action</name>
-				<script>sym.travel.onSend(nil, matches[2]:lower())</script>
+				<script>sym.travel.onGameAction(matches[2])</script>
 				<triggerType>0</triggerType>
 				<conditonLineDelta>0</conditonLineDelta>
 				<mStayOpen>0</mStayOpen>
@@ -569,7 +569,10 @@ function T.purgeMovement()
   localOnly(function()
     for i = #T.data.learned, 1, -1 do
       local l = T.data.learned[i]
-      if T.isDirection(l.raw) then
+      local gate = l.raw:lower():match("^gatewarp transfer%s+(%S+)")
+      local fromName = (getRoomName(l.from) or ""):lower():gsub("%s", "")
+      -- a gatewarp never leads to the gate you're standing at: learned off by one
+      if T.isDirection(l.raw) or (gate and fromName:find(gate, 1, true)) then
         removeSpecialExit(l.from, l.exit)
         table.remove(T.data.learned, i)
         removed = removed + 1
@@ -579,7 +582,7 @@ function T.purgeMovement()
   if removed &gt; 0 then
     T.save()
     clearPathCache()
-    echo(string.format("Removed %d learned exit%s made with movement abilities such as DASH.",
+    echo(string.format("Removed %d bad learned exit%s (movement abilities like DASH, or mis-paired gatewarps).",
       removed, removed == 1 and "" or "s"))
   end
 end
@@ -825,6 +828,31 @@ function T.onSend(_, cmd)
   if T.data then countAttempt(cmd) end
 end
 
+local function isNeighbour(from, to)
+  for _, dest in pairs(getRoomExits(from) or {}) do
+    if tonumber(dest) == to then return true end
+  end
+  return false
+end
+
+-- "Speedwalking action: GATEWARP TRANSFER aleph" from the game's own PATH TRACK.
+-- For instant moves (gatewarps, nanites) the game sends the new room's GMCP
+-- BEFORE this line, so it describes the move that just happened, not the next.
+-- For slow ones (station transfers) it arrives before the trip starts.
+function T.onGameAction(cmd)
+  cmd = trim(cmd):lower()
+  local m = T.lastMove
+  if T.data and m and m.from and not m.explained and m.to == T.room
+      and getEpoch() - m.time &lt; 1.5 and not isNeighbour(m.from, m.to)
+      and not T.exitFor(m.to, cmd)   -- a known exit from here is the NEXT move
+      and not T.isIgnored(cmd) and not T.isDirection(cmd) then
+    m.explained = true
+    if T.data.settings.learnMode ~= "off" then T.consider(m.from, m.to, cmd) end
+    return
+  end
+  T.onSend(nil, cmd)
+end
+
 -- the last command sent from a room that could have moved us out of it
 local function findCandidate(log, from)
   for i = #log, 1, -1 do
@@ -857,9 +885,9 @@ function T.onRoom()
   T.anchor = num
   local log = T.sent
   T.sent = {}
+  local cand = from and findCandidate(log, from)
+  T.lastMove = { from = from, to = num, time = getEpoch(), explained = cand and true or false }
   if not from or from == num or T.data.settings.learnMode == "off" then return end
-
-  local cand = findCandidate(log, from)
   if not cand then return end
   local elapsed = getEpoch() - cand.time
   if elapsed &gt; T.data.settings.learnWindow then return end
