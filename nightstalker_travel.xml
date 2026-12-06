@@ -728,8 +728,8 @@ function T.consider(from, to, cmd, elapsed)
   end
   local exit, delay = T.buildExit(cmd, elapsed)
   local p = { from = from, to = to, raw = cmd, exit = exit, delay = delay, elapsed = elapsed, replace = replace }
-  -- The same exit taking us to the same "wrong" room twice is no fluke (e.g.
-  -- KEY PTP numbers differ per character), and a speedwalk would loop on it.
+  -- The same exit taking us to the same "wrong" room twice is no fluke (an
+  -- outdated map or a bad local exit), and a speedwalk would loop on it.
   if replace then
     local key = from .. "\0" .. cmd:lower() .. "\0" .. to
     T.misroutes[key] = (T.misroutes[key] or 0) + 1
