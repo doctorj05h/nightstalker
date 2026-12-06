@@ -321,6 +321,7 @@ local T = sym.travel
 
 T.file = getMudletHomeDir() .. "/nightstalker_travel.lua"
 T.sent = T.sent or {}
+T.misroutes = T.misroutes or {}
 T.original = T.original or {}
 
 -- ---------------------------------------------------------------------------
@@ -727,6 +728,23 @@ function T.consider(from, to, cmd, elapsed)
   end
   local exit, delay = T.buildExit(cmd, elapsed)
   local p = { from = from, to = to, raw = cmd, exit = exit, delay = delay, elapsed = elapsed, replace = replace }
+  -- The same exit taking us to the same "wrong" room twice is no fluke (e.g.
+  -- KEY PTP numbers differ per character), and a speedwalk would loop on it.
+  if replace then
+    local key = from .. "\0" .. cmd:lower() .. "\0" .. to
+    T.misroutes[key] = (T.misroutes[key] or 0) + 1
+    if T.misroutes[key] &gt;= 2 then
+      T.misroutes[key] = nil
+      local n = T.learn(p, true)
+      echo(string.format("&lt;orange&gt;%s&lt;reset&gt; from %s keeps taking you to %s, not where the map says. Corrected it on your map. ",
+        cmd, roomLabel(from), roomLabel(to)))
+      cechoLink("&lt;SlateBlue&gt;[Travel]&lt;reset&gt;   &lt;red&gt;[undo]", string.format([[sym.travel.forget(%d)]], n), "Put the map's exit back", true)
+      cecho("\n")
+      T.reroute()
+      return
+    end
+  end
+  if T.data.settings.learnMode == "off" then return end
   -- never silently overwrite an existing exit, even in auto mode
   if T.data.settings.learnMode == "auto" and not replace then
     local n = T.learn(p, true)
@@ -808,18 +826,21 @@ function T.exitFailed(room, cmd, why)
       "Unlock this exit again", true)
     cecho("\n")
   end
-  -- find another way to wherever we were going
-  if mmp and mmp.autowalking and mmp.speedWalkPath then
-    local dest = mmp.speedWalkPath[#mmp.speedWalkPath]
-    tempTimer(0, function()
-      mmp.stop()
-      if dest then
-        echo("Finding another route...")
-        mmp.gotoRoom(dest)
-      end
-    end)
-  end
+  T.reroute()
   return true
+end
+
+-- the map just changed under a running speedwalk: find another way there
+function T.reroute()
+  if not (mmp and mmp.autowalking and mmp.speedWalkPath) then return end
+  local dest = mmp.speedWalkPath[#mmp.speedWalkPath]
+  tempTimer(0, function()
+    mmp.stop()
+    if dest then
+      echo("Finding another route...")
+      mmp.gotoRoom(dest)
+    end
+  end)
 end
 
 -- a refusal from the game, e.g. "That is not a valid destination for this voidgate."
@@ -949,8 +970,9 @@ function T.onRoom()
   local move = { from = from, to = num, time = getEpoch(), explained = cand and true or false }
   T.lastMove = move
   tempPromptTrigger(function() move.prompted = true end, 1)
-  if not from or from == num or T.data.settings.learnMode == "off" then return end
-  if not cand then return end
+  if not from or from == num or not cand then return end
+  -- with learning off, still watch speedwalks for exits that misroute (loops)
+  if T.data.settings.learnMode == "off" and not (mmp and mmp.autowalking) then return end
   local elapsed = getEpoch() - cand.time
   if elapsed &gt; T.data.settings.learnWindow then return end
   T.consider(from, num, cand.cmd, elapsed)
