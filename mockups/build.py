@@ -38,6 +38,13 @@ CHAT = """<div class=tabs><div class=on>All</div><div>Clan</div><div>Crew</div><
 <div class=cy>(Faction) Someone: anyone near Aleph?</div>
 <div>You say, "Turn ne."</div><div>You say, "Slow."</div><div>You say, "Turn w."</div></div>"""
 
+CREW = """<div class=out style="font-size:var(--fs-s)">
+<div class=go>Vehicle for the Void</div>
+<div><span class=gr>●</span> Kelasi <span class=k>captain</span></div>
+<div><span class=gr>●</span> Astromech x2 <span class=k>idle</span></div>
+<div><span class=k>Repair kits</span> 10</div>
+<div><span class=k>Tonnage</span> 7%</div></div>"""
+
 def bars(compact=False):
     return """
 <div class=k>HULL</div><div class=bar><i style="width:100%;background:#b07a1f"></i><span>4009 / 4009</span></div>
@@ -112,7 +119,9 @@ tgt = f'''<div style="display:grid;grid-template-columns:1fr 1fr;gap:1em;height:
 <div>{btns([("FIRE ALL","r","weapon fire"),("AUTOFIRE","r","on"),("COUNTER","y","measures"),("SHIELD","bl","side?"),("SCAN TGT","c","ship scan"),("REPAIR","g","auto")],2)}</div></div>'''
 tabsB = '<div class=tabs style="padding:0 0 .4em"><div class=on>FLIGHT</div><div>MINING</div><div>COMBAT</div><div>UTILITY</div></div>'
 B_ = ('<div class="p" style="left:0;top:4.2%;width:100%;height:5.2%">'+strip+'</div>'
-   + P(0,9.4,36,B-9.4,"MAIN",OUT)
+   + P(0,9.4,36,58,"MAIN",OUT)
+   + P(0,67.4,22,B-67.4,"CHAT",CHAT)
+   + P(22,67.4,14,B-67.4,"CREW STATUS",CREW)
    + P(36,9.4,34,54,"TACTICAL RADAR",'<div class="radar stars space" style="position:absolute;inset:0"></div>',"","range 50")
    + P(36,63.4,34,B-63.4,"TARGET",tgt)
    + P(70,9.4,30,44,"HELM",f'<div style="position:absolute;inset:.5em;display:grid;grid-template-columns:3fr 1fr;gap:.6em"><div>{compass("ne")}</div><div>{btns(THROTTLE,1)}</div></div>')
