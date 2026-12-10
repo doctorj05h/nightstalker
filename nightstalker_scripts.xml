@@ -4483,6 +4483,7 @@ sym.freeze = sym.freeze or {}
 local F = sym.freeze
 F.targets = F.targets or {}   -- [lower-case name] = { n = stacks, name = name, at = time of last change }
 F.forgetAfter = 60            -- an old count is dropped if nothing changed it for this long (seconds)
+F.max = 20                    -- Frozen stacks up to 20
 
 local function key(name)
   return name and name:lower():gsub("^%s+", ""):gsub("%s+$", "") or nil
@@ -4531,7 +4532,7 @@ end
 function F.set(name, n)
   local e = entry(name)
   if not e then return end
-  e.n = math.max(0, math.floor(tonumber(n) or 0))
+  e.n = math.min(F.max, math.max(0, math.floor(tonumber(n) or 0)))
   e.at = getEpoch()
   sync()
 end
@@ -4558,6 +4559,25 @@ function F.clear(name)
   local k = key(name or F.current)
   if k then F.targets[k] = nil end
   sync()
+  if sym.envelop then sym.envelop.set(name or F.current, false) end
+end
+
+-- Envelop, kept for each target until the game says it ended or the target
+-- dies. sym.pvp.flags.enveloped mirrors your current target.
+sym.envelop = sym.envelop or {}
+local E = sym.envelop
+E.on = E.on or {}   -- [lower-case name] = true
+
+function E.sync()
+  local k = key(F.current)
+  sym.pvp.flags.enveloped = (k and E.on[k]) and true or false
+end
+
+function E.set(name, on)
+  local k = key(name or F.current)
+  if not k or k == "" then return end
+  E.on[k] = on and true or nil
+  E.sync()
 end
 
 -- the game says shatter needs N and you don't have it, so you have N-1 at most

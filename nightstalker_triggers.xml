@@ -6981,7 +6981,8 @@ tempTimer(
 				</Trigger>
 				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 					<name>enveloped</name>
-					<script>sym.pvp.flags.enveloped = true
+					<script>-- matches[2] is who was enveloped (your target if the line doesn't say)
+sym.envelop.set(matches[2], true)
 tempTimer(
   1.3,
   function()
@@ -6999,13 +7000,33 @@ tempTimer(
 					<colorTriggerFgColor>#000000</colorTriggerFgColor>
 					<colorTriggerBgColor>#000000</colorTriggerBgColor>
 					<regexCodeList>
-						<string>You: Nanotech Envelop</string>
-						<string>You send your nanites to envelop</string>
-						<string>^.+ is already enveloped by your nanites\.$</string>
+						<string>^You: Nanotech Envelop -&gt; (.+)\.$</string>
+						<string>^You send your nanites to envelop (.+)\.$</string>
+						<string>^(.+) is already enveloped by your nanites\.$</string>
 					</regexCodeList>
 					<regexCodePropertyList>
-						<integer>2</integer>
-						<integer>2</integer>
+						<integer>1</integer>
+						<integer>1</integer>
+						<integer>1</integer>
+					</regexCodePropertyList>
+				</Trigger>
+				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+					<name>envelop ended</name>
+					<script>sym.envelop.set(matches[2], false)</script>
+					<triggerType>0</triggerType>
+					<conditonLineDelta>0</conditonLineDelta>
+					<mStayOpen>0</mStayOpen>
+					<mCommand />
+					<packageName />
+					<mFgColor>#ff0000</mFgColor>
+					<mBgColor>#ffff00</mBgColor>
+					<mSoundFile />
+					<colorTriggerFgColor>#000000</colorTriggerFgColor>
+					<colorTriggerBgColor>#000000</colorTriggerBgColor>
+					<regexCodeList>
+						<string>^Your nanites are no longer enveloping (.+)\.$</string>
+					</regexCodeList>
+					<regexCodePropertyList>
 						<integer>1</integer>
 					</regexCodePropertyList>
 				</Trigger>
@@ -8919,8 +8940,9 @@ else
     sym.pvp.flags.sluggish = false
     sym.pvp.flags.distracted = false
     sym.pvp.flags.mindaff = 0
-    sym.pvp.flags.enveloped = false
+    -- the same target keeps its freeze stacks and envelop
     sym.freeze.onTarget(matches[2])
+    sym.envelop.sync()
   elseif class == "Engineer" then
     sym.pvp.currentstatic = 0
     sym.pvp.currentshards = 0
