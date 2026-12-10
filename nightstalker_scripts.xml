@@ -4520,6 +4520,8 @@ function F.show(name, gained)
   name = name or F.current
   local n = F.get(name)
   local who = F.isCurrent(name) and "" or ("&lt;grey&gt; (" .. (name or "?") .. ")")
+  local nd = F.nextDrop(name)
+  if nd then who = who .. string.format("&lt;grey&gt; [-1 in %.1fs]", nd) end
   if gained then
     cecho('\n&lt;cyan&gt;✲❄*❄✲ &lt;ansi_027&gt;Freeze Stacks&lt;white&gt;: ' .. n .. who ..
       '&lt;cyan&gt; ✲❄*❄✲ &lt;ansi_027&gt;Needed&lt;white&gt;:&lt;cyan&gt; *&gt;:&lt;white&gt;&lt;b&gt;' ..
@@ -4534,6 +4536,7 @@ function F.set(name, n)
   if not e then return end
   e.n = math.min(F.max, math.max(0, math.floor(tonumber(n) or 0)))
   e.at = getEpoch()
+  if e.n == 0 then e.clock = nil end
   sync()
 end
 
@@ -4542,8 +4545,10 @@ function F.add(name, d, quiet)
   if not e then return end
   local before = e.n
   F.set(name, e.n + d)
+  -- the wear-off clock starts with the first stack (adds come .2s after the line)
+  if before == 0 and e.n &gt; 0 then e.clock = getEpoch() - 0.2 end
   if not quiet and e.n ~= before then F.show(name, d &gt; 0) end
-  if d &gt; 0 and F.targetIsPlayer() then enableTimer("frozen") end
+  if d &gt; 0 and F.isPlayer(e.name) then enableTimer("frozen") end
 end
 
 -- roomdrain puts Frozen on everyone in the room except the caster:
@@ -4615,14 +4620,153 @@ function F.onNotWeakened(name, needed)
   end
 end
 
--- players don't show their cures, so their stacks are worn down on a timer instead
-function F.targetIsPlayer()
-  local name = F.current
+-- reading the real count from freeze damage
+-- Freeze damage depends only on the stacks the target had when it landed:
+--   base * (1 + 0.1 n) * (1 + 0.02 n), times 2 for a critical, 4 for a crushing critical,
+--   1.25 under Frenzy. The base is 582 for the mobs seen so far; for anyone else it is
+--   learned from the first freeze, using the count we have at that moment.
+-- So every freeze of yours corrects the count, including freezes that hit the room
+-- cooldown and added nothing.
+F.defaultBase = 582
+
+local function curve(n) return (1 + 0.1 * n) * (1 + 0.02 * n) end
+
+local function solve(r)   -- r = curve(n); solve 0.002 n^2 + 0.12 n + 1 = r
+  local disc = 0.0144 + 0.008 * (r - 1)
+  if disc &lt; 0 then return nil end
+  return (-0.12 + math.sqrt(disc)) / 0.004
+end
+
+-- "You: Void Freeze -&gt; X." (before the damage line, and before Frenzy can wear off)
+function F.onOwnFreeze(victim)
+  local fl = sym.hunter and sym.hunter.flags
+  F.pending = { name = victim or F.current, frenzy = fl and fl.frenzy and true or false, at = getEpoch() }
+end
+
+-- "Damage Dealt: N draining, kith" right after your freeze
+function F.onDamage(amount, kind)
+  local p = F.pending
+  if not p or kind ~= "draining" or getEpoch() - p.at &gt; 0.5 then return end
+  F.pending = nil
+  p.amount = tonumber(amount)
+  if not p.amount then return end
+  local e = entry(p.name)
+  p.est = e and e.n or 0   -- the count before this freeze; a cure may land before we read it
+  F.lastHit = p
+  -- the critical line follows the damage line; read it all just before the freeze adds its stack
+  tempTimer(0.05, function() F.readDamage(p) end)
+end
+
+-- "You have scored a CRITICAL hit!" / "... a CRUSHING CRITICAL hit!"
+function F.onCrit(kind)
+  local p = F.lastHit
+  if p and not p.done and getEpoch() - p.at &lt; 0.5 then
+    p.crit = (kind == "CRITICAL") and 2 or 4
+  end
+end
+
+function F.readDamage(p)
+  p.done = true
+  local e = entry(p.name)
+  if not e then return end
+  local raw = p.amount / ((p.frenzy and 1.25 or 1) * (p.crit or 1))
+  local est = p.est or e.n
+  local function stacksFor(base)
+    local n = solve(raw / base)
+    if not n then return nil end
+    local r = math.floor(n + 0.5)
+    if math.abs(n - r) &lt;= 0.15 and r &gt;= 0 and r &lt;= F.max then return r end
+  end
+  local n = e.base and stacksFor(e.base)
+  if not n and not e.base then
+    local d = stacksFor(F.defaultBase)
+    if d and math.abs(d - est) &lt;= 1 then n, e.base = d, F.defaultBase end
+  end
+  if not n then
+    -- no clean fit: learn (or relearn) this target's base from the count we have
+    e.base = raw / curve(est)
+    return
+  end
+  if n ~= est then
+    -- shift by the error, keeping any cure that came in since the freeze
+    local before = e.n
+    F.set(p.name, e.n + (n - est))
+    cecho('\n&lt;cyan&gt; Freeze stacks corrected from ' .. before .. ' to ' .. e.n .. ' by the freeze damage.\n')
+  end
+end
+
+-- the wear-off clock
+-- One stack wears off every F.period seconds, counted from when Frozen first landed;
+-- more freezes don't reset it. Mobs show it as "X has cured some of the effects of Frozen."
+-- (which also re-syncs the clock); players don't, so the "frozen" timer takes their
+-- stacks off on the clock instead.
+F.period = 9.5      -- help file says 8; the logs show 9.5 to 9.7 (server lag)
+F.queueLag = 0.5    -- seconds from sending a command to the server acting on it
+F.shatterMargin = 0 -- extra stacks to insist on before shattering
+
+function F.isPlayer(name)
   if not name then return false end
   for _, p in ipairs((gmcp.Room and gmcp.Room.Players) or {}) do
     if p.name and p.name:lower() == name:lower() then return true end
   end
   return false
+end
+
+function F.targetIsPlayer() return F.isPlayer(F.current) end
+
+-- seconds until the next stack wears off, or nil
+function F.nextDrop(name)
+  local e = entry(name)
+  if not e or not e.clock or e.n &lt;= 0 then return nil end
+  local now = getEpoch()
+  local k = math.floor((now - e.clock) / F.period) + 1
+  return e.clock + k * F.period - now
+end
+
+-- the count dt seconds from now, after the clock's drops
+function F.stacksAt(dt, name)
+  local e = entry(name)
+  if not e then return 0 end
+  if not e.clock or e.n &lt;= 0 then return e.n end
+  local now = getEpoch()
+  local ticks = math.floor((now + dt - e.clock) / F.period) - math.floor((now - e.clock) / F.period)
+  return math.max(0, e.n - ticks)
+end
+
+-- will a shatter sent now still have enough stacks when it goes off?
+-- on balance it goes at once; off balance it waits in the queue (up to about 2.5s)
+function F.readyToShatter(name)
+  local onBal = gmcp.Char and gmcp.Char.Vitals and gmcp.Char.Vitals.bal == '1'
+  local eta = (onBal and 0 or 2.5) + F.queueLag
+  return F.stacksAt(eta, name) &gt;= (sym.pvp.flags.stacksNeeded or 10) + F.shatterMargin
+end
+
+-- "X has cured some of the effects of Frozen."
+-- One near the clock's time is the wear-off: re-sync the clock to it.
+-- One far from it is an extra cure (wetwiring): just take the stack.
+function F.onCure(name)
+  local e = entry(name)
+  if e and e.clock then
+    local now = getEpoch()
+    local phase = (now - e.clock) % F.period
+    if phase &lt; 1.5 or phase &gt; F.period - 1.5 then e.clock = now end
+  end
+  F.add(name, -1)
+end
+
+-- the "frozen" timer (every 0.25s while a player has stacks)
+function F.tick()
+  local now, any = getEpoch(), false
+  for _, e in pairs(F.targets) do
+    if e.clock and e.n &gt; 0 and F.isPlayer(e.name) then
+      any = true
+      while e.clock and e.n &gt; 0 and now &gt;= e.clock + F.period do
+        e.clock = e.clock + F.period
+        F.add(e.name, -1, not F.isCurrent(e.name))
+      end
+    end
+  end
+  if not any then disableTimer("frozen") end
 end</script>
 				<eventHandlerList />
 			</Script>
