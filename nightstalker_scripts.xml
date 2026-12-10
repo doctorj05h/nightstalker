@@ -4939,14 +4939,15 @@ end
 -- Where everything sits, in % of the Mudlet window: { x, y, width, height }.
 -- "main" is the area left for the game's own output window.
 sh.layout = {
-  strip   = { 0, 0, 100, 6 },
-  main    = { 0, 6, 36, 58 },
-  chat    = { 0, 64, 22, 36 },
-  crew    = { 22, 64, 14, 36 },
-  radar   = { 36, 6, 34, 56 },
-  target  = { 36, 62, 34, 38 },
-  helm    = { 70, 6, 30, 44 },
-  actions = { 70, 50, 30, 50 },
+  strip    = { 0, 0, 100, 6 },
+  radar    = { 0, 6, 36, 58 },
+  chat     = { 0, 64, 22, 36 },
+  crew     = { 22, 64, 14, 36 },
+  main     = { 36, 6, 34, 26 },
+  spacemap = { 36, 32, 34, 40 },
+  target   = { 36, 72, 34, 28 },
+  helm     = { 70, 6, 30, 44 },
+  actions  = { 70, 50, 30, 50 },
 }
 sh.headerheight = 2.4          -- panel title bar height, % of window height
 
@@ -6197,7 +6198,9 @@ end
 				<script>-- Nightstalker Space HUD: switching between the ground and space layouts
 local sh = sym.spacehud
 
-sh.keep = { topright = "chat", crew = "crew" }   -- ground windows that stay up in space, and where
+-- ground windows that stay up in space, and where: chat, crew status, and the
+-- map window (showing its Space tab) above the ship status card
+sh.keep = { topright = "chat", crew = "crew", topleft = "spacemap" }
 
 function sh.build()
   if sh.built then return end
@@ -6268,6 +6271,7 @@ function sh.enter(why)
     if sh.keep[key] then place(c, sh.keep[key]) else c:hide() end
   end
   sh.active = true
+  sh.showSpaceMap()
   for _, p in pairs(sh.panels) do p.box:show() end
   sh.applyBorders()
   sh.renderAll()
@@ -6301,6 +6305,7 @@ function sh.leave(why)
   if not sh.active then return end
   sh.active = false
   for _, p in pairs(sh.panels) do p.box:hide() end
+  sh.hideSpaceMap()
   sh.restoreGround()
   sh.ground_state = nil
   sh.clearGroundFile()
@@ -6308,6 +6313,45 @@ function sh.leave(why)
     sh.echo("Ground layout back" .. (why and (" (" .. why .. ")") or "") .. ".")
   end
   raiseEvent("nsHUD.mode", "ground")
+end
+
+-- ---------------------------------------------------------------- space map
+-- Your Map window sits above the ship status card in space, on its Space tab,
+-- with the font sized so the whole 41-line map fits the box.
+local function spaceMapWindow()
+  local m = sym.ui.mapper
+  return m and m.windows and m.windows.Space
+end
+
+function sh.showSpaceMap()
+  local m = sym.ui.mapper
+  if not (m and m.switch) then return end
+  sh.prevMapTab = sh.prevMapTab or m.currenttab
+  pcall(m.switch, "Space")
+  tempTimer(0.3, function() if sh.active then sh.fitSpaceMap() end end)
+end
+
+function sh.hideSpaceMap()
+  local m = sym.ui.mapper
+  local win = spaceMapWindow()
+  if win then pcall(win.setFontSize, win, 9) end
+  if m and m.switch and sh.prevMapTab and sh.prevMapTab ~= "Space" then pcall(m.switch, sh.prevMapTab) end
+  sh.prevMapTab = nil
+end
+
+-- the largest font (7 at least) that fits about 42 columns x 44 lines (map, header and status) in the box
+function sh.fitSpaceMap()
+  local win = spaceMapWindow()
+  if not win then return end
+  local w, h = win:get_width(), win:get_height()
+  if not (w and h) or w &lt; 50 or h &lt; 50 then return end
+  local best = 7
+  for size = 7, 30 do
+    local ok, cw, ch = pcall(calcFontSize, size, "square")
+    if not ok or not cw then cw, ch = size * 0.8, size * 1.45 end
+    if cw * 42 &lt;= w and ch * 44 &lt;= h then best = size else break end
+  end
+  pcall(win.setFontSize, win, best)
 end
 
 -- manual switches (alias / buttons): these also stop the automatic switch
@@ -6336,6 +6380,7 @@ function sh.renderAll()
   sh.paintTarget()
   sh.relayoutRadar()
   sh.placeList()
+  sh.fitSpaceMap()
 end
 
 -- light repaint for vitals ticks
