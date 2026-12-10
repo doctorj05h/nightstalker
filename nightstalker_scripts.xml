@@ -4483,6 +4483,7 @@ sym.freeze = sym.freeze or {}
 local F = sym.freeze
 F.targets = F.targets or {}   -- [lower-case name] = { n = stacks, name = name, at = time of last change }
 F.forgetAfter = 60            -- an old count is dropped if nothing changed it for this long (seconds)
+F.max = 20                    -- Frozen stacks up to 20
 
 local function key(name)
   return name and name:lower():gsub("^%s+", ""):gsub("%s+$", "") or nil
@@ -4531,7 +4532,7 @@ end
 function F.set(name, n)
   local e = entry(name)
   if not e then return end
-  e.n = math.max(0, math.floor(tonumber(n) or 0))
+  e.n = math.min(F.max, math.max(0, math.floor(tonumber(n) or 0)))
   e.at = getEpoch()
   sync()
 end
