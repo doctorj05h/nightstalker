@@ -5,9 +5,9 @@
 	<TimerPackage>
 		<TimerGroup isActive="no" isFolder="yes" isTempTimer="no" isOffsetTimer="no">
 			<name>ships</name>
-			<script></script>
-			<command></command>
-			<packageName></packageName>
+			<script />
+			<command />
+			<packageName />
 			<time>00:00:00.000</time>
 			<Timer isActive="yes" isFolder="no" isTempTimer="no" isOffsetTimer="no">
 				<name>beacon</name>
@@ -18,16 +18,16 @@
   sendAll("ship details damage", "ship beacon", false)
   sym.shiprepair()
 end</script>
-				<command></command>
-				<packageName></packageName>
+				<command />
+				<packageName />
 				<time>00:00:04.500</time>
 			</Timer>
 		</TimerGroup>
 		<TimerGroup isActive="yes" isFolder="yes" isTempTimer="no" isOffsetTimer="no">
 			<name>static degeneration</name>
-			<script></script>
-			<command></command>
-			<packageName></packageName>
+			<script />
+			<command />
+			<packageName />
 			<time>00:00:00.000</time>
 			<Timer isActive="no" isFolder="no" isTempTimer="no" isOffsetTimer="no">
 				<name>static</name>
@@ -36,16 +36,16 @@ sym.pvp.currentstatic = sym.pvp.currentstatic - (sym.pvp.currentstatic * .15)
 else
 disableTimer("static")
 end</script>
-				<command></command>
-				<packageName></packageName>
+				<command />
+				<packageName />
 				<time>00:00:10.000</time>
 			</Timer>
 		</TimerGroup>
 		<TimerGroup isActive="yes" isFolder="yes" isTempTimer="no" isOffsetTimer="no">
 			<name>freeze stack loss</name>
-			<script></script>
-			<command></command>
-			<packageName></packageName>
+			<script />
+			<command />
+			<packageName />
 			<time>00:00:00.000</time>
 			<Timer isActive="no" isFolder="no" isTempTimer="no" isOffsetTimer="no">
 				<name>frozen</name>
@@ -55,18 +55,18 @@ cecho('\n\n&lt;cyan&gt; Current Freeze Stacks\: ' ..sym.pvp.flags.freezestacks..
 else
 disableTimer("frozen")
 end</script>
-				<command></command>
-				<packageName></packageName>
+				<command />
+				<packageName />
 				<time>00:00:08.000</time>
 			</Timer>
 		</TimerGroup>
 		<TimerGroup isActive="yes" isFolder="yes" isTempTimer="no" isOffsetTimer="no">
 			<name>blazing stack loss</name>
-			<script></script>
-			<command></command>
-			<packageName></packageName>
+			<script />
+			<command />
+			<packageName />
 			<time>00:00:00.000</time>
-			<Timer isActive="no" isFolder="no" isTempTimer="no" isOffsetTimer="no">
+			<Timer isActive="yes" isFolder="no" isTempTimer="no" isOffsetTimer="no">
 				<name>ww blazing</name>
 				<script>-- stands in for a player's wetwiring curing blazing, which PvP doesn't show; mobs show their cures, so players only
 local function targetIsPlayer()
@@ -85,8 +85,8 @@ end
 else
 disableTimer('ww blazing')
 end</script>
-				<command></command>
-				<packageName></packageName>
+				<command />
+				<packageName />
 				<time>00:00:05.000</time>
 			</Timer>
 			<Timer isActive="no" isFolder="no" isTempTimer="no" isOffsetTimer="no">
@@ -100,8 +100,8 @@ end
 else
 disableTimer('blazing')
 end</script>
-				<command></command>
-				<packageName></packageName>
+				<command />
+				<packageName />
 				<time>00:00:09.000</time>
 			</Timer>
 			<Timer isActive="no" isFolder="no" isTempTimer="no" isOffsetTimer="no">
@@ -112,30 +112,30 @@ cecho('\n&lt;red&gt; Currently Blazing\: ' ..sym.pvp.flags.blazingstacks..' Burn
 else
 disableTimer("burns loss")
 end</script>
-				<command></command>
-				<packageName></packageName>
+				<command />
+				<packageName />
 				<time>00:00:35.000</time>
 			</Timer>
 		</TimerGroup>
 		<TimerGroup isActive="yes" isFolder="yes" isTempTimer="no" isOffsetTimer="no">
 			<name>SPT</name>
-			<script></script>
-			<command></command>
-			<packageName></packageName>
+			<script />
+			<command />
+			<packageName />
 			<time>00:00:00.000</time>
 			<Timer isActive="yes" isFolder="no" isTempTimer="no" isOffsetTimer="no">
 				<name>pullNames</name>
 				<script>spt_apiCheck()</script>
-				<command></command>
-				<packageName></packageName>
+				<command />
+				<packageName />
 				<time>00:05:00.000</time>
 			</Timer>
 		</TimerGroup>
 		<TimerGroup isActive="yes" isFolder="yes" isTempTimer="no" isOffsetTimer="no">
 			<name>crew status tracking</name>
-			<script></script>
-			<command></command>
-			<packageName></packageName>
+			<script />
+			<command />
+			<packageName />
 			<time>00:00:10.000</time>
 			<Timer isActive="no" isFolder="no" isTempTimer="no" isOffsetTimer="no">
 				<name>crew timer</name>
@@ -143,8 +143,8 @@ end</script>
 clearWindow('Crew')
 send('crew status', false)
 end</script>
-				<command></command>
-				<packageName></packageName>
+				<command />
+				<packageName />
 				<time>00:00:05.000</time>
 			</Timer>
 		</TimerGroup>
@@ -154,6 +154,6 @@ end</script>
 	<ScriptPackage />
 	<KeyPackage />
 	<HelpPackage>
-		<helpURL></helpURL>
+		<helpURL />
 	</HelpPackage>
 </MudletPackage>

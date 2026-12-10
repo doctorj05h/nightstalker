@@ -8,7 +8,7 @@
 	<ScriptPackage>
 		<Script isActive="yes" isFolder="no">
 			<name>namespace</name>
-			<packageName></packageName>
+			<packageName />
 			<script>sym = sym or {}
 sym.pvp = sym.pvp or {}
 sym.pvp.flags = sym.pvp.flags or {}</script>
@@ -16,7 +16,7 @@ sym.pvp.flags = sym.pvp.flags or {}</script>
 		</Script>
 		<Script isActive="yes" isFolder="no">
 			<name>AdjustableTabWindow</name>
-			<packageName></packageName>
+			<packageName />
 			<script>-- Adjustable TabWindow
 -- TabWindow code by Mudlet Wiki
 -- other functions
@@ -1136,12 +1136,12 @@ end</script>
 		</Script>
 		<ScriptGroup isActive="yes" isFolder="yes">
 			<name>utils</name>
-			<packageName></packageName>
-			<script></script>
+			<packageName />
+			<script />
 			<eventHandlerList />
 			<Script isActive="yes" isFolder="no">
 				<name>cssman</name>
-				<packageName></packageName>
+				<packageName />
 				<script>-- CSSMan by Vadi. Public domain.
 CSSMan = {}
 CSSMan.__index = CSSMan
@@ -1192,7 +1192,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>geyser additions</name>
-				<packageName></packageName>
+				<packageName />
 				<script>function Geyser.MiniConsole:clear()
   clearWindow(self.name)
 end
@@ -1204,7 +1204,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>table additions</name>
-				<packageName></packageName>
+				<packageName />
 				<script>function table.keys(tbl)
   local k = {}
   for key, value in pairs(tbl) do
@@ -1221,7 +1221,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>register events</name>
-				<packageName></packageName>
+				<packageName />
 				<script>sym.events = sym.events or {}
 
 function sym.registerevent(name, event, func)
@@ -1239,7 +1239,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>skill checker</name>
-				<packageName></packageName>
+				<packageName />
 				<script>local ignore = {'Captaincy', 'Hacking', 'Art', 'Fashion', 'Cuisine', 'Jewelry', 'WeaponModding', 'ArmorModding', 'ShipModding', 'Furnishing', 'Mixology', 'Bodymods'}
 
 function sym.gmcpcharskillsgroups()
@@ -1298,7 +1298,7 @@ sym.registerevent('parse skills', 'gmcp.Char.Skills.Info', 'sym.gmcpcharskillsin
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>table persistence</name>
-				<packageName></packageName>
+				<packageName />
 				<script>function sym.savetable(t)
   assert(type(t) == 'string', 'sym.savetable: bad argument #1 type (string expected, got '..type(t)..')')
   assert(#t &gt; 0, 'sym.savetable: string cannot be empty')
@@ -1322,7 +1322,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>toboolean</name>
-				<packageName></packageName>
+				<packageName />
 				<script>function sym.toboolean(which)
   if which == 'true' then return true end
   if which == 'false' then return false end
@@ -1333,7 +1333,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>echo</name>
-				<packageName></packageName>
+				<packageName />
 				<script>sym.echo = function(what)
   decho('&lt;192,192,192&gt;(&lt;255,255,155&gt;Nightstalker&lt;192,192,192&gt;): &lt;255,255,255&gt;'..what..'\n')
 end</script>
@@ -1342,17 +1342,17 @@ end</script>
 		</ScriptGroup>
 		<ScriptGroup isActive="yes" isFolder="yes">
 			<name>interface</name>
-			<packageName></packageName>
+			<packageName />
 			<script>sym.ui = sym.ui or {}</script>
 			<eventHandlerList />
 			<ScriptGroup isActive="yes" isFolder="yes">
 				<name>setup</name>
-				<packageName></packageName>
-				<script></script>
+				<packageName />
+				<script />
 				<eventHandlerList />
 				<Script isActive="yes" isFolder="no">
 					<name>theme</name>
-					<packageName></packageName>
+					<packageName />
 					<script>-- Looks adopted from the Mudlet base UI: midnight, ember and hardlight.
 -- Click the half-filled circle in the Modules title bar to cycle through them.
 -- The chosen look is remembered between sessions.
@@ -1779,7 +1779,7 @@ end
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>create background</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function sym.ui.create_background()
   sym.ui.adj = sym.ui.adj or {} 
   sym.ui.adj.top = Adjustable.Container:new({name = 'Module', x = '25%', y = 0, width = '50%', height = '5%', }) 
@@ -1806,7 +1806,7 @@ end</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>create boxes</name>
-					<packageName></packageName>
+					<packageName />
 					<script>
 function sym.ui.create_boxes()
   local fontsize = sym.ui.info.config.fontsize
@@ -1837,7 +1837,7 @@ end</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>create gauges</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function sym.ui.create_gauges(class)
   sym.ui.footer = Geyser.HBox:new({ name = "sym.ui.footer", x = 0, y = 0, width = "100%", height = "100%", }, sym.ui.bottom)
 
@@ -1874,7 +1874,7 @@ end</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>gmcp additions</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function sym.registergmcpadditions()
   sendGMCP('Core.Supports.Add ["Comm.Channel 1"]')
   sendGMCP('Core.Supports.Add ["IRE.Tasks 1"]')
@@ -1887,7 +1887,7 @@ sym.registerevent('gmcp additions', 'gmcp.Char.Name', 'sym.registergmcpadditions
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>mindsim interface</name>
-					<packageName></packageName>
+					<packageName />
 					<script>local function getSystemColour(amount)
   amount = tonumber(amount)
   if amount &gt; 92.5 then
@@ -1984,19 +1984,19 @@ sym.registerevent('mindsim status', 'gmcp.Char.Status', 'sym.ui.update_mindsim')
 			</ScriptGroup>
 			<ScriptGroup isActive="yes" isFolder="yes">
 				<name>modules</name>
-				<packageName></packageName>
+				<packageName />
 				<script>-- these modules may well be expanded upon in the future</script>
 				<eventHandlerList />
 				<Script isActive="yes" isFolder="no">
 					<name>list/status</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.ui.modulelist = {'PVP', 'Hunting', 'Raiding', 'Mining', 'AFK'}
 sym.ui.modulestatus = sym.ui.modulestatus or {}</script>
 					<eventHandlerList />
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>create modules</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function sym.ui.create_modules()
   sym.ui.header = Geyser.HBox:new({ name = 'sym.ui.header', x = 0, y = 0, width = '100%', height = '100%', }, sym.ui.top)
 
@@ -2030,13 +2030,13 @@ end</script>
 			</ScriptGroup>
 			<ScriptGroup isActive="yes" isFolder="yes">
 				<name>tabbed chat</name>
-				<packageName></packageName>
+				<packageName />
 				<script>sym.ui.chat = sym.ui.chat or {}
 sym.ui.chat.use = true</script>
 				<eventHandlerList />
 				<Script isActive="yes" isFolder="no">
 					<name>config</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.ui.chat.config = sym.ui.chat.config or {}
 
 sym.ui.chat.config.usetimestamp = 'HH:mm:ss'
@@ -2070,7 +2070,7 @@ sym.ui.chat.currenttab = sym.ui.chat.currenttab or sym.ui.chat.config.alltab or 
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>creation</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.ui.chat.unread = sym.ui.chat.unread or {}
 sym.ui.chat.tabs = sym.ui.chat.tabs or {}
 sym.ui.chat.windows = sym.ui.chat.windows or {}
@@ -2127,7 +2127,7 @@ end</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>echoes</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function sym.ui.chat:append(chat)
   local r = sym.ui.chat.config.windowcolours.r
   local g = sym.ui.chat.config.windowcolours.g
@@ -2228,7 +2228,7 @@ end</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>comms</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function sym.ui.gmcpcommchanneltext()
   local talker = gmcp.Comm.Channel.Text.talker
 
@@ -2286,13 +2286,13 @@ sym.registerevent('gmcp comms', 'gmcp.Comm.Channel.Text', 'sym.ui.gmcpcommchanne
 			</ScriptGroup>
 			<ScriptGroup isActive="yes" isFolder="yes">
 				<name>mappers</name>
-				<packageName></packageName>
+				<packageName />
 				<script>sym.ui.mapper = sym.ui.mapper or {}
 sym.ui.mapper.use = true</script>
 				<eventHandlerList />
 				<Script isActive="yes" isFolder="no">
 					<name>config</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.ui.mapper.config = sym.ui.mapper.config or {}
 
 sym.ui.mapper.config.maps = { 'Mudlet', 'Ground', 'Space', 'Hacking' }
@@ -2313,7 +2313,7 @@ sym.ui.mapper.currenttab = sym.ui.mapper.currenttab or sym.ui.mapper.config.maps
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>creation</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.ui.mapper.tabs = sym.ui.mapper.tabs or {}
 sym.ui.mapper.windows = sym.ui.mapper.windows or {}
 
@@ -2367,7 +2367,7 @@ end</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>echoes</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function sym.ui.mapper:append(map)
   local r = sym.ui.mapper.config.windowcolours.r
   local g = sym.ui.mapper.config.windowcolours.g
@@ -2405,13 +2405,13 @@ end</script>
 			</ScriptGroup>
 			<ScriptGroup isActive="yes" isFolder="yes">
 				<name>information</name>
-				<packageName></packageName>
+				<packageName />
 				<script>sym.ui.info = sym.ui.info or {}
 sym.ui.info.use = true</script>
 				<eventHandlerList />
 				<Script isActive="yes" isFolder="no">
 					<name>config</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.ui.info.config = sym.ui.info.config or {}
 
 sym.ui.info.config.types = { 'Room', 'Tasks' }
@@ -2434,7 +2434,7 @@ sym.ui.info.currenttab = sym.ui.info.currenttab or sym.ui.info.config.types[1]</
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>creation</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.ui.info.tabs = sym.ui.info.tabs or {}
 sym.ui.info.windows = sym.ui.info.windows or {}
 
@@ -2473,7 +2473,7 @@ end</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>echoes</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function sym.ui.info:append(tab)
   local r = sym.ui.info.config.windowcolours.r
   local g = sym.ui.info.config.windowcolours.g
@@ -2536,12 +2536,12 @@ end</script>
 				</Script>
 				<ScriptGroup isActive="yes" isFolder="yes">
 					<name>tasks</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.ui.tasklist = sym.ui.tasklist or {}</script>
 					<eventHandlerList />
 					<Script isActive="yes" isFolder="no">
 						<name>update</name>
-						<packageName></packageName>
+						<packageName />
 						<script>function sym.ui.update_tasks()
   local taskList = sym.ui.tasklist
 
@@ -2569,7 +2569,7 @@ end</script>
 					</Script>
 					<Script isActive="yes" isFolder="no">
 						<name>events</name>
-						<packageName></packageName>
+						<packageName />
 						<script>function sym.ui.gmcpiretaskslist()
   sym.ui.tasklist = gmcp.IRE.Tasks.List
   sym.ui.update_tasks()
@@ -2607,7 +2607,7 @@ sym.registerevent('task completed', 'gmcp.IRE.Tasks.Completed', 'sym.ui.gmcpiret
 				</ScriptGroup>
 				<ScriptGroup isActive="yes" isFolder="yes">
 					<name>room</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.ui.roomplayers = sym.ui.roomplayers or {}
 sym.ui.roommobs = sym.ui.roommobs or {}
 sym.ui.roomitems = sym.ui.roomitems or {}
@@ -2615,7 +2615,7 @@ sym.ui.roomfilters = sym.ui.roomfilters or {}</script>
 					<eventHandlerList />
 					<Script isActive="yes" isFolder="no">
 						<name>update</name>
-						<packageName></packageName>
+						<packageName />
 						<script>function sym.ui.update_room()
   clearWindow('infowinRoom')
 
@@ -2694,7 +2694,7 @@ end</script>
 					</Script>
 					<Script isActive="yes" isFolder="no">
 						<name>item events</name>
-						<packageName></packageName>
+						<packageName />
 						<script>function sym.ui.gmcpcharitemslist()
   local list = gmcp.Char.Items.List
   if list.location == 'room' then
@@ -2735,7 +2735,7 @@ sym.registerevent('items remove', 'gmcp.Char.Items.Remove', 'sym.ui.gmcpcharitem
 					</Script>
 					<Script isActive="yes" isFolder="no">
 						<name>player events</name>
-						<packageName></packageName>
+						<packageName />
 						<script>function sym.ui.gmcproomplayers()
   local list = gmcp.Room.Players
   sym.ui.roomplayers = list
@@ -2766,7 +2766,7 @@ sym.registerevent('room removeplayer', 'gmcp.Room.RemovePlayer', 'sym.ui.gmcproo
 					</Script>
 					<Script isActive="yes" isFolder="no">
 						<name>target events</name>
-						<packageName></packageName>
+						<packageName />
 						<script>function sym.ui.gmcproominfo()
   if oldnum ~= gmcp.Room.Info.num then
     sym.targetindex = 0
@@ -2789,7 +2789,7 @@ sym.registerevent('target set', 'gmcp.IRE.Target.Set', 'sym.ui.gmcpiretargetset'
 					</Script>
 					<Script isActive="yes" isFolder="no">
 						<name>rotate target</name>
-						<packageName></packageName>
+						<packageName />
 						<script>function sym.ui.rotateroomtarget()
   local ignore = sym.hunter.ignore
 
@@ -2815,7 +2815,7 @@ end</script>
 			</ScriptGroup>
 			<Script isActive="yes" isFolder="no">
 				<name>initialise</name>
-				<packageName></packageName>
+				<packageName />
 				<script>function sym.ui.loadthis(event, package)
   if event == 'sysInstall' then
     return
@@ -2872,7 +2872,7 @@ sym.registerevent('ui loaded', 'sysLoadEvent', 'sym.ui.loadthis', 'sysLuaInstall
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>rainbowtext test</name>
-				<packageName></packageName>
+				<packageName />
 				<script>local rainbowColors = {
   {255, 0, 0},     -- red
   {255, 165, 0},   -- orange
@@ -2926,7 +2926,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>gradient text</name>
-				<packageName></packageName>
+				<packageName />
 				<script>function gradientText(input, startColor, endColor)
   local output = ""
   local length = string.len(input)
@@ -2962,7 +2962,7 @@ end</script>
 		</ScriptGroup>
 		<ScriptGroup isActive="yes" isFolder="yes">
 			<name>ships</name>
-			<packageName></packageName>
+			<packageName />
 			<script>sym.space = sym.space or {}
 sym.space.flags = sym.space.flags or {}
 sym.space.weapon = sym.space.weapon or {}
@@ -2971,7 +2971,7 @@ sym.space.weapon.lastfired = nil</script>
 			<eventHandlerList />
 			<Script isActive="yes" isFolder="no">
 				<name>manual ship repair</name>
-				<packageName></packageName>
+				<packageName />
 				<script>function sym.shiprepair()
   local vitals = gmcp.Char.Vitals
   local shields_perc = round(gmcp.Char.Vitals.ship_shield / gmcp.Char.Vitals.ship_shield_max * 100)
@@ -3002,7 +3002,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>ship pve list</name>
-				<packageName></packageName>
+				<packageName />
 				<script>shipPVE =
   {
     "Leviathan",
@@ -3021,7 +3021,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>weapon loadouts</name>
-				<packageName></packageName>
+				<packageName />
 				<script>local count = 0
 
 function fireShields()
@@ -3119,12 +3119,12 @@ end</script>
 		</ScriptGroup>
 		<ScriptGroup isActive="yes" isFolder="yes">
 			<name>SPT</name>
-			<packageName></packageName>
-			<script></script>
+			<packageName />
+			<script />
 			<eventHandlerList />
 			<Script isActive="yes" isFolder="no">
 				<name>SPT Settings Functions</name>
-				<packageName></packageName>
+				<packageName />
 				<script>function spt_loadSettings()
 	--If already loaded, then ignore.
 	if spt then return false end
@@ -3219,7 +3219,7 @@ registerAnonymousEventHandler("sysExitEvent", "spt_saveSettings", true)</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>SPT Information Grabber</name>
-				<packageName></packageName>
+				<packageName />
 				<script>function spt_download(person)
   if person:match("masked") then return end
 	assert(person)
@@ -3238,7 +3238,7 @@ end</script>
 				<eventHandlerList />
 				<Script isActive="yes" isFolder="no">
 					<name>spt_gotInfo</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function spt_gotInfo(_, filepath)
 	--Don't open if not to do with SPT.
 	if not filepath:find("SPT", 1, true) then return end
@@ -3322,7 +3322,7 @@ end</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>spt_downloadFailed</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function spt_downloadFailed(_, filepath)
   echo("\n")
 	spt_echo("Error downloading information.\n")
@@ -3343,7 +3343,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>SPT Download Name</name>
-				<packageName></packageName>
+				<packageName />
 				<script>function spt_getInfo(names)
 	--Parse list to see who isn't tracked.
 	for _, name in pairs(names) do
@@ -3357,7 +3357,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>SPT API</name>
-				<packageName></packageName>
+				<packageName />
 				<script>function spt_echo(text)
 	cecho("&lt;DimGrey&gt;(&lt;NavajoWhite&gt;SPT&lt;DimGrey&gt;): &lt;LightSkyBlue&gt;"..text)
 end
@@ -3431,7 +3431,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>SPT Highlighting</name>
-				<packageName></packageName>
+				<packageName />
 				<script>function spt_clearHighlights()
 	if not spt.highlightTriggers or not next(spt.highlightTriggers) then return end
 
@@ -3521,7 +3521,7 @@ registerAnonymousEventHandler("SPT Check Highlight", "spt_addHighlight")
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>SPT Honors Check</name>
-				<packageName></packageName>
+				<packageName />
 				<script>function spt_honorsTablePopulate()
   honorsTable = {}
   for k,v in pairs(spt.players) do
@@ -3543,14 +3543,14 @@ end
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>STP API Check</name>
-				<packageName></packageName>
+				<packageName />
 				<script>function spt_apiCheck()
   getHTTP("https://api.starmourn.com/characters.json", {["Content-Type"] = "application/json"})
 end</script>
 				<eventHandlerList />
 				<Script isActive="yes" isFolder="no">
 					<name>spt_httpGetDone</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function spt_httpGetDone(_, url, body)
   -- this event fires for every HTTP request in the profile; only handle SPT's own
   if type(url) ~= "string" or not url:find("api.starmourn.com/characters.json", 1, true) then return end
@@ -3569,7 +3569,7 @@ end</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>spt_httpGetDone_Done</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function spt_httpGetDone_Done()
   if parsingQW then
     cecho("&lt;spt_purple&gt;-- &lt;spt_blue&gt;Users connected to the commsphere &lt;spt_purple&gt;------------------------------------------\n   ")
@@ -3592,7 +3592,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>SPT Colors</name>
-				<packageName></packageName>
+				<packageName />
 				<script>color_table["spt_purple"] = {102, 0, 153}
 color_table["spt_blue"] = {0, 153, 204}</script>
 				<eventHandlerList />
@@ -3600,7 +3600,7 @@ color_table["spt_blue"] = {0, 153, 204}</script>
 		</ScriptGroup>
 		<ScriptGroup isActive="yes" isFolder="yes">
 			<name>hunter</name>
-			<packageName></packageName>
+			<packageName />
 			<script>sym.hunter = sym.hunter or {}
 sym.hunter.flags = sym.hunter.flags or {}
 sym.hunter.runner = sym.hunter.runner or {}
@@ -3609,7 +3609,7 @@ sym.loadtable('hunter.exceptions')</script>
 			<eventHandlerList />
 			<Script isActive="yes" isFolder="no">
 				<name>core</name>
-				<packageName></packageName>
+				<packageName />
 				<script>sym.hunter.send =
   function(cmd)
     if debug.traceback():find('Trigger', 1, true) then
@@ -3715,7 +3715,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>system</name>
-				<packageName></packageName>
+				<packageName />
 				<script>sym.hunter.system = {
   start = function()
     enableTrigger('hunting balance')
@@ -3739,7 +3739,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>reset</name>
-				<packageName></packageName>
+				<packageName />
 				<script>sym.hunter.reset = {
 
   ['B.E.A.S.T.'] = function()
@@ -3773,12 +3773,12 @@ end</script>
 			</Script>
 			<ScriptGroup isActive="yes" isFolder="yes">
 				<name>class</name>
-				<packageName></packageName>
+				<packageName />
 				<script>sym.hunter.class = sym.hunter.class or {}</script>
 				<eventHandlerList />
 				<Script isActive="yes" isFolder="no">
 					<name>b.e.a.s.t.</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.hunter.class['B.E.A.S.T.'] = function()
   local target = sym.target
   if sym.hunter.flags.channeling then
@@ -3828,7 +3828,7 @@ end</script>
 
 -- wallop bashing (better endgame)
     else
-      sym.hunter.send('mwp wallop '..target)
+      sym.hunter.send('tear '..target)
       if sym.hunter.flags.overclock then
         sym.hunter.send('suit overclock')
       end
@@ -3840,7 +3840,7 @@ end</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>scoundrel</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.hunter.class['Scoundrel'] = function()
   local target = sym.target
   local bullets = tonumber(gmcp.Char.Vitals.bl)
@@ -3895,7 +3895,7 @@ end</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>nanoseer</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.hunter.class['Nanoseer'] =
   function(target)
     if sym.hunter.flags.channeling then
@@ -3903,8 +3903,8 @@ end</script>
     else
       if not sym.hunter.flags.embraced and sym.haveskill('Embrace', 'Voidism') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
         sym.hunter.send('void embrace')
-      elseif #sym.ui.roommobs &gt; 1 and not sym.hunter.flags.speedup and not sym.hunter.flags.speeduproom then
-        sym.hunter.send('oblivion speedup')
+--      elseif #sym.ui.roommobs &gt; 1 and not sym.hunter.flags.speedup and not sym.hunter.flags.speeduproom then
+--        sym.hunter.send('oblivion speedup')
       elseif sym.hunter.bot and tonumber(gmcp.Char.Vitals.nn) &gt; 70 then
       expandAlias('frenzy')      
       sym.hunter.send('nano zap '..target)
@@ -3924,7 +3924,7 @@ end</script>
 				</Script>
 				<Script isActive="no" isFolder="no">
 					<name>engineer</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.hunter.class['Engineer'] = function()
   local target = sym.target
   local sym_name = gmcp.Char.Status.name
@@ -3964,7 +3964,7 @@ end</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>engineer</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.hunter.class['Engineer'] = function()
   local target = sym.target
   local sym_name = gmcp.Char.Status.name
@@ -3999,7 +3999,7 @@ end</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>fury</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.hunter.class['Fury'] = function()
   local target = sym.target
   local stance = gmcp.Char.Vitals.st:lower()
@@ -4076,13 +4076,13 @@ end</script>
 			</ScriptGroup>
 			<ScriptGroup isActive="yes" isFolder="yes">
 				<name>priorities</name>
-				<packageName></packageName>
+				<packageName />
 				<script>sym.hunter.priorities = sym.hunter.priorities or {}
 sym.hunter.mechanical = sym.hunter.mechanical or {}</script>
 				<eventHandlerList />
 				<Script isActive="yes" isFolder="no">
 					<name>locorin swamp</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.hunter.priorities['The Locorin Swamp'] = {
   'a blacktooth coroxodon',
   'a ruby-plumed eskama',
@@ -4093,7 +4093,7 @@ sym.hunter.mechanical = sym.hunter.mechanical or {}</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>golpur desert</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.hunter.priorities['Golpur Desert'] = {
   'an enormous drakkafly',
   'a flat balkrab',
@@ -4103,7 +4103,7 @@ sym.hunter.mechanical = sym.hunter.mechanical or {}</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>exile's beach</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.hunter.priorities['Exile\'s Beach'] = {
   'a tentacle-finned hookmaw',
   'an algae-covered calciburr',
@@ -4114,7 +4114,7 @@ sym.hunter.mechanical = sym.hunter.mechanical or {}</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>anemoi desert</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.hunter.priorities['The Anemoi Desert, on Delphi'] = {
     'a rabid cania',
     'a ravenous tigrid',
@@ -4127,7 +4127,7 @@ sym.hunter.mechanical = sym.hunter.mechanical or {}</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>ixsei desert</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.hunter.priorities['The Ixsei Desert'] = {
   'a crystal-clawed rock giant',
   'a female Selassian Viper',
@@ -4144,7 +4144,7 @@ sym.hunter.mechanical = sym.hunter.mechanical or {}</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>new dikamazi</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.hunter.priorities['New Dikamazi'] = {
     'the thrashing root of a cyborg leech orchid',
     'a rampaging construction mech',
@@ -4155,7 +4155,7 @@ sym.hunter.mechanical = sym.hunter.mechanical or {}</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>facility</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.hunter.priorities['a Vihana facility'] = {
   'a bulging metastatic slug',
   'a misshapen Vihana reject',
@@ -4167,7 +4167,7 @@ sym.hunter.mechanical = sym.hunter.mechanical or {}</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>mechanical targets</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.hunter.mechanical = {
 'a stationary sentry bot',
 'a well-armed security bot',
@@ -4185,7 +4185,7 @@ sym.hunter.mechanical = sym.hunter.mechanical or {}</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>paperweight</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.hunter.priorities['Paperweight'] = {
   'an enormous frost salamander',
   'a tiny frost salamander'
@@ -4195,7 +4195,7 @@ sym.hunter.mechanical = sym.hunter.mechanical or {}</script>
 				</Script>
 				<Script isActive="no" isFolder="no">
 					<name>arrizuri quarry</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.hunter.priorities['Arrizuri Quarry'] = {
   'a ferocious atzaparaki'
 }</script>
@@ -4204,12 +4204,12 @@ sym.hunter.mechanical = sym.hunter.mechanical or {}</script>
 			</ScriptGroup>
 			<ScriptGroup isActive="yes" isFolder="yes">
 				<name>runner</name>
-				<packageName></packageName>
-				<script></script>
+				<packageName />
+				<script />
 				<eventHandlerList />
 				<Script isActive="yes" isFolder="no">
 					<name>config</name>
-					<packageName></packageName>
+					<packageName />
 					<script>sym.hunter.runner.config = sym.hunter.runner.config or {}
 sym.hunter.runner.config.returnToStart = false
 sym.hunter.runner.config.calling = false
@@ -4218,7 +4218,7 @@ sym.hunter.runner.config.party = 1</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>init</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function sym.hunter.runner:init()
 	decho('&lt;0,128,128&gt;Genrunner mapping area from: &lt;128,128,0&gt;' .. getRoomAreaName(getRoomArea(gmcp.Room.Info.num))..'\n')
 	local rooms = getAreaRooms(getRoomArea(gmcp.Room.Info.num))
@@ -4258,7 +4258,7 @@ end</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>start</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function sym.hunter.runner:start()
 	sym.hunter.runner.enabled = true
   sym.hunter.system.start()
@@ -4268,7 +4268,7 @@ end</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>abort</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function sym.hunter.runner:abort()
 	mmp.stop()
 	sym.hunter.runner.walking = false
@@ -4286,7 +4286,7 @@ end</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>room checks</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function sym.hunter.checkroom()
   if not sym.hunter.nextroom() then
     sym.hunter.previousroom()
@@ -4332,7 +4332,7 @@ sym.registerevent('runner check', 'empty_room', 'sym.hunter.checkroom')</script>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>movement</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function sym.hunter.movement()
   if not sym.checkmodule('Hunting') then return end
   if sym.hunter.runner.enabled then
@@ -4357,7 +4357,7 @@ sym.registerevent('runner movement', 'gmcp.Room.Info', 'sym.hunter.movement')</s
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>targeting</name>
-					<packageName></packageName>
+					<packageName />
 					<script>function sym.hunter.targeting()
   if sym.hunter.runner.enabled and sym.hunter.runner.walkingTo ~= gmcp.Room.Info.num then
     return false
@@ -4401,12 +4401,12 @@ sym.registerevent('hunter targeting', 'room_updated', 'sym.hunter.targeting')</s
 		</ScriptGroup>
 		<ScriptGroup isActive="yes" isFolder="yes">
 			<name>pvp</name>
-			<packageName></packageName>
+			<packageName />
 			<script>sym.hunter.flags.degauss = {}</script>
 			<eventHandlerList />
 			<Script isActive="yes" isFolder="no">
 				<name>degauss logic</name>
-				<packageName></packageName>
+				<packageName />
 				<script>-- variable of interest current_static, sym.hunter.flags.degauss, sym.hunter.flags.gaussify
 -- think about using degauss to taser for spasms *shrug*
 function degausslogic()
@@ -4441,7 +4441,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>limbdrain</name>
-				<packageName></packageName>
+				<packageName />
 				<script>function limbdrainchooser()
 local limbtarget = {' right arm', ' left arm', ' right leg', ' left leg'}
 limbrotation = limbrotation or 1
@@ -4451,7 +4451,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>freeze stack threshold needed</name>
-				<packageName></packageName>
+				<packageName />
 				<script>-- I'd like to thank chatGPT for doing my thinking for me here
 
 function calculateStacksNeeded(subsystemsTable)
@@ -4471,7 +4471,7 @@ end
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>rage logic</name>
-				<packageName></packageName>
+				<packageName />
 				<script>battleFlow = {
 symmetry = { 'strike', 'deflect', 'unstoppable' },
 ember = { 'resistant', 'upperlash', 'stun' },
@@ -4505,7 +4505,7 @@ end</script>
 		</ScriptGroup>
 		<ScriptGroup isActive="yes" isFolder="yes">
 			<name>hacker</name>
-			<packageName></packageName>
+			<packageName />
 			<script>sym.hacker = sym.hacker or {}
 sym.hacker.targeting = sym.hacker.targeting or {}
 
@@ -4523,7 +4523,7 @@ end</script>
 			<eventHandlerList />
 			<Script isActive="yes" isFolder="no">
 				<name>hacking prio</name>
-				<packageName></packageName>
+				<packageName />
 				<script>sym.hunter.priorities[''] = {
     'an erratic glitch',
     'a wedge-shaped black scanner',
@@ -4540,7 +4540,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>h_targeting</name>
-				<packageName></packageName>
+				<packageName />
 				<script>function sym.hacker.targeting()
   local mob = sym.hunter.checktarget()
   if mob then
@@ -4560,7 +4560,7 @@ end</script>
 			</Script>
 			<Script isActive="yes" isFolder="no">
 				<name>broker locations</name>
-				<packageName></packageName>
+				<packageName />
 				<script>sym.ui.broker = sym.ui.broker or {}
 
 sym.ui.broker.locations = {
@@ -4908,6 +4908,6 @@ end</script>
 	</ScriptPackage>
 	<KeyPackage />
 	<HelpPackage>
-		<helpURL></helpURL>
+		<helpURL />
 	</HelpPackage>
 </MudletPackage>
