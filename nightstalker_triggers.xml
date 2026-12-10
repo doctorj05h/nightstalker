@@ -6644,38 +6644,24 @@ end</script>
 				</Trigger>
 				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="yes" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 					<name>roomdrain</name>
-					<script>sym.pvp.flags.roomdrain = true
-if matches[2] ~= "You" then
-tempTimer(
-  20.02,
-  function()
+					<script>local caster = matches[2]
+sym.pvp.flags.roomdrain = true
+if caster ~= "You" then
+  tempTimer(20.02, function()
     sym.pvp.flags.roomdrain = false
-    cecho("&lt;cyan&gt; The roomith can again be drained.")
-  end
-)
+    cecho("&lt;cyan&gt; The room can again be drained.")
+  end)
 end
+-- three stacks on everyone in the room but the caster; only your target is tracked
 tempTimer(.2, function()
-sym.pvp.flags.freezestacks = sym.pvp.flags.freezestacks + 3
-if possibleStacks &gt; 3 and string.find(gmcp.Room.Info.area, 'Vihana') then
-sym.pvp.flags.freezestacks = sym.pvp.flags.freezestacks + (possibleStacks - 3)
-        cecho(
-          '\n&lt;cyan&gt;\✲\❄\*\❄\✲ &lt;ansi_027&gt;Freeze Stacks&lt;white&gt;\: ' ..
-          sym.pvp.flags.freezestacks ..
-          '&lt;cyan&gt; \✲\❄\*\*\❄\✲ &lt;ansi_027&gt;Needed&lt;white&gt;:&lt;cyan&gt; \*\&gt;\:&lt;white&gt;&lt;b&gt;' ..
-          sym.pvp.flags.stacksNeeded ..
-          '&lt;/b&gt;&lt;cyan&gt;\:\&lt;\*\n\n'
-        )
-        possibleStacks = 0
-else
-        cecho(
-          '\n&lt;cyan&gt;\✲\❄\*\❄\✲ &lt;ansi_027&gt;Freeze Stacks&lt;white&gt;\: ' ..
-          sym.pvp.flags.freezestacks ..
-          '&lt;cyan&gt; \✲\❄\*\*\❄\✲ &lt;ansi_027&gt;Needed&lt;white&gt;:&lt;cyan&gt; \*\&gt;\:&lt;white&gt;&lt;b&gt;' ..
-          sym.pvp.flags.stacksNeeded ..
-          '&lt;/b&gt;&lt;cyan&gt;\:\&lt;\*\n\n'
-        )
-        possibleStacks = 0
-end
+  local extra = 0
+  if caster == "You" and (possibleStacks or 0) &gt; 3 and string.find(gmcp.Room.Info.area or "", 'Vihana') then
+    extra = possibleStacks - 3
+  end
+  possibleStacks = 0
+  if sym.freeze.current and not sym.freeze.isCurrent(caster) then
+    sym.freeze.add(sym.freeze.current, 3 + extra)
+  end
 end)</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>
@@ -7125,34 +7111,22 @@ end
 					<regexCodePropertyList />
 					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 						<name>freeze em</name>
-						<script>if matches[2] == "You" then
-  tempTimer(
-    .2,
-    function()
-      sym.pvp.flags.freezestacks = sym.pvp.flags.freezestacks + 1
-      if possibleStacks &gt; 1 and string.find(gmcp.Room.Info.area, 'Vihana') then
-        sym.pvp.flags.freezestacks = sym.pvp.flags.freezestacks + (possibleStacks - 1)
-        cecho(
-          '\n&lt;cyan&gt;\✲\❄\*\❄\✲ &lt;ansi_027&gt;Freeze Stacks&lt;white&gt;\: ' ..
-          sym.pvp.flags.freezestacks ..
-          '&lt;cyan&gt; \✲\❄\*\❄\✲ &lt;ansi_027&gt;Needed&lt;white&gt;:&lt;cyan&gt; \*\&gt;\:&lt;white&gt;&lt;b&gt;' ..
-          sym.pvp.flags.stacksNeeded ..
-          '&lt;/b&gt;&lt;cyan&gt;\:\&lt;\*\n\n'
-        )
-        possibleStacks = 0
-else
-        cecho(
-          '\n&lt;cyan&gt;\✲\❄\*\❄\✲ &lt;ansi_027&gt;Freeze Stacks&lt;white&gt;\: ' ..
-          sym.pvp.flags.freezestacks ..
-          '&lt;cyan&gt; \✲\❄\*\❄\✲ &lt;ansi_027&gt;Needed&lt;white&gt;:&lt;cyan&gt; \*\&gt;\:&lt;white&gt;&lt;b&gt;' ..
-          sym.pvp.flags.stacksNeeded ..
-          '&lt;/b&gt;&lt;cyan&gt;\:\&lt;\*\n\n'
-        )
-        possibleStacks = 0
-      end
+						<script>-- anyone's freeze adds a stack to whoever it hits
+local caster, victim = matches[2], matches[3]
+if not victim or victim == "" then
+  if caster ~= "You" then return end
+  victim = sym.freeze.current
+end
+tempTimer(.2, function()
+  local extra = 0
+  if caster == "You" then
+    if (possibleStacks or 0) &gt; 1 and string.find(gmcp.Room.Info.area or "", 'Vihana') then
+      extra = possibleStacks - 1
     end
-  )
-end</script>
+    possibleStacks = 0
+  end
+  sym.freeze.add(victim, 1 + extra)
+end)</script>
 						<triggerType>0</triggerType>
 						<conditonLineDelta>0</conditonLineDelta>
 						<mStayOpen>0</mStayOpen>
@@ -7164,7 +7138,7 @@ end</script>
 						<colorTriggerFgColor>#000000</colorTriggerFgColor>
 						<colorTriggerBgColor>#000000</colorTriggerBgColor>
 						<regexCodeList>
-							<string>^(\w+): Void Freeze</string>
+							<string>^(\w+): Void Freeze(?: -&gt; (.+?))?\.?$</string>
 						</regexCodeList>
 						<regexCodePropertyList>
 							<integer>1</integer>
@@ -7172,22 +7146,10 @@ end</script>
 					</Trigger>
 					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 						<name>analyze tracking (freeze)</name>
-						<script>--Mind afflictions:     0
---Mind status:          100%
---Sensory afflictions:  0
---Sensory status:       100%
---Internal afflictions: 0
---Internal status:      100%
---Muscular afflictions: 0
---Muscular status:      100%
---Wetwiring status:     100%
---Freeze level:         0
-
-
-
+						<script>--Freeze level:         0  (from ANALYZE)
 if matches[2] == "Freeze" then
-sym.pvp.flags.freezestacks = tonumber(matches[3])
-cecho('\n\n&lt;cyan&gt; Current Freeze Stacks\: ' .. sym.pvp.flags.freezestacks..'\n')
+  sym.freeze.set(nil, tonumber(matches[3]))
+  sym.freeze.show()
 end</script>
 						<triggerType>0</triggerType>
 						<conditonLineDelta>0</conditonLineDelta>
@@ -7208,8 +7170,8 @@ end</script>
 					</Trigger>
 					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="yes" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 						<name>lost stack</name>
-						<script>sym.pvp.flags.freezestacks = sym.pvp.flags.freezestacks - 1
-cecho('\n\n&lt;cyan&gt; Current Freeze Stacks\: ' .. sym.pvp.flags.freezestacks..'\n')</script>
+						<script>-- each cure of Frozen takes one stack off whoever cured it
+sym.freeze.add(matches[2], -1)</script>
 						<triggerType>0</triggerType>
 						<conditonLineDelta>0</conditonLineDelta>
 						<mStayOpen>0</mStayOpen>
@@ -7221,9 +7183,51 @@ cecho('\n\n&lt;cyan&gt; Current Freeze Stacks\: ' .. sym.pvp.flags.freezestacks.
 						<colorTriggerFgColor>#000000</colorTriggerFgColor>
 						<colorTriggerBgColor>#000000</colorTriggerBgColor>
 						<regexCodeList>
-							<string>^Your nanites report that .+ wetwiring has cured an internal affliction\.$</string>
+							<string>^(.+) has cured some of the effects of Frozen\.$</string>
 						</regexCodeList>
 						<regexCodePropertyList>
+							<integer>1</integer>
+						</regexCodePropertyList>
+					</Trigger>
+					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+						<name>shatter not ready</name>
+						<script>sym.freeze.onNotWeakened(matches[2], matches[3])</script>
+						<triggerType>0</triggerType>
+						<conditonLineDelta>0</conditonLineDelta>
+						<mStayOpen>0</mStayOpen>
+						<mCommand />
+						<packageName />
+						<mFgColor>#55ffff</mFgColor>
+						<mBgColor>#00007f</mBgColor>
+						<mSoundFile />
+						<colorTriggerFgColor>#000000</colorTriggerFgColor>
+						<colorTriggerBgColor>#000000</colorTriggerBgColor>
+						<regexCodeList>
+							<string>^(.+) is not sufficiently weakened yet; (\d+) freeze stacks would be required right now\.$</string>
+						</regexCodeList>
+						<regexCodePropertyList>
+							<integer>1</integer>
+						</regexCodePropertyList>
+					</Trigger>
+					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+						<name>freeze target gone</name>
+						<script>if matches[2] then sym.freeze.clear(matches[2]) else sym.freeze.clear() end</script>
+						<triggerType>0</triggerType>
+						<conditonLineDelta>0</conditonLineDelta>
+						<mStayOpen>0</mStayOpen>
+						<mCommand />
+						<packageName />
+						<mFgColor>#55ffff</mFgColor>
+						<mBgColor>#00007f</mBgColor>
+						<mSoundFile />
+						<colorTriggerFgColor>#000000</colorTriggerFgColor>
+						<colorTriggerBgColor>#000000</colorTriggerBgColor>
+						<regexCodeList>
+							<string>^\(Conflict\): (.+) has been slain</string>
+							<string>into a pile of frozen dust\.$</string>
+						</regexCodeList>
+						<regexCodePropertyList>
+							<integer>1</integer>
 							<integer>1</integer>
 						</regexCodePropertyList>
 					</Trigger>
@@ -8916,7 +8920,7 @@ else
     sym.pvp.flags.distracted = false
     sym.pvp.flags.mindaff = 0
     sym.pvp.flags.enveloped = false
-    sym.pvp.flags.freezestacks = 0
+    sym.freeze.onTarget(matches[2])
   elseif class == "Engineer" then
     sym.pvp.currentstatic = 0
     sym.pvp.currentshards = 0

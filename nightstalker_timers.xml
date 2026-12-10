@@ -49,11 +49,11 @@ end</script>
 			<time>00:00:00.000</time>
 			<Timer isActive="no" isFolder="no" isTempTimer="no" isOffsetTimer="no">
 				<name>frozen</name>
-				<script>if sym.pvp.flags.freezestacks &gt;= 0 then
-sym.pvp.flags.freezestacks = sym.pvp.flags.freezestacks - 1
-cecho('\n\n&lt;cyan&gt; Current Freeze Stacks\: ' ..sym.pvp.flags.freezestacks..'\n')
+				<script>-- only players: mobs show their cures, which the "lost stack" trigger counts
+if not sym.freeze.targetIsPlayer() or sym.freeze.get() &lt;= 0 then
+  disableTimer("frozen")
 else
-disableTimer("frozen")
+  sym.freeze.add(nil, -1)
 end</script>
 				<command />
 				<packageName />
