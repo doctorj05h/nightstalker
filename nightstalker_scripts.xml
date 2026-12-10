@@ -4998,19 +4998,75 @@ sh.stations = sh.stations or {
   { go = true,  name = "Valdorn Station",         zone = "Valdorn",        x = 205, y = 90 },
 }
 
--- voidgates from VOIDGATE MAP (refreshed whenever you type it); col/row are its square on the starchart
+-- voidgates from VOIDGATE LIST (refreshed whenever you type it)
 sh.gates = sh.gates or {
-  { name = "narchspace", col = 12, row = 1 }, { name = "diamondbelt", col = 23, row = 6 },
-  { name = "celestine", col = 8, row = 7 }, { name = "vonikinkrel", col = 16, row = 7 },
-  { name = "song", col = 20, row = 8 }, { name = "syndicate", col = 33, row = 9 },
-  { name = "aleph", col = 12, row = 11 }, { name = "scatterhome", col = 18, row = 11 },
-  { name = "fatar", col = 30, row = 12 }, { name = "laskarid", col = 42, row = 14 },
-  { name = "hreysil", col = 17, row = 17 }, { name = "selassian", col = 27, row = 17 },
-  { name = "zinari", col = 36, row = 17 }, { name = "nabian", col = 19, row = 18 },
-  { name = "neutralspace", col = 8, row = 20 }, { name = "grensuhlian", col = 48, row = 20 },
-  { name = "ibyssian", col = 56, row = 21 }, { name = "ironcorsairs", col = 14, row = 23 },
-  { name = "arcturus", col = 23, row = 24 },
+  { name = "Aleph", zone = "Aleph", x = 105, y = 140 }, { name = "Celestine", zone = "CA-3836", x = 200, y = 200 },
+  { name = "Narchspace", zone = "CA-3430", x = 50, y = 200 }, { name = "Scatterhome", zone = "CA-3440", x = 210, y = 30 },
+  { name = "Vonikinkrel", zone = "CA-3036", x = 20, y = 40 }, { name = "Song", zone = "CS-4237", x = 125, y = 125 },
+  { name = "Diamondbelt", zone = "Fontain", x = 125, y = 220 }, { name = "Nabian", zone = "RS-4147", x = 125, y = 125 },
+  { name = "Hreysil", zone = "RA-3946", x = 125, y = 125 }, { name = "Ironcorsairs", zone = "RA-3652", x = 125, y = 125 },
+  { name = "Syndicate", zone = "CS-5538", x = 125, y = 125 }, { name = "Fatar", zone = "RS-5241", x = 125, y = 125 },
+  { name = "Selassian", zone = "RS-4946", x = 125, y = 125 }, { name = "Zinari", zone = "RS-5846", x = 125, y = 125 },
+  { name = "Laskarid", zone = "Laskarid", x = 125, y = 125 }, { name = "Neutralspace", zone = "RS-7049", x = 125, y = 125 },
+  { name = "Ibyssian", zone = "RS-7850", x = 125, y = 125 }, { name = "Arcturus", zone = "RS-4553", x = 125, y = 125 },
+  { name = "Grensuhlian", zone = "Avars", x = 150, y = 180 },
 }
+
+-- The starchart grid (31 rows x 58 columns) from the Starmourn Starcharts sheet.
+-- Numbered zones carry their square in the name: XX-ccrr -&gt; column cc-23, row rr-29.
+-- Named zones are listed here: name = { column, row, display name } (0-based squares).
+sh.namedzones = {
+  ["pi"] = { 17, 1, "Pi" }, ["lekknis"] = { 18, 3, "Lekknis" }, ["faleon"] = { 12, 4, "Faleon" },
+  ["eotan"] = { 20, 4, "Eotan" }, ["uycheon"] = { 13, 5, "Uycheon" }, ["wuntoklan"] = { 4, 6, "Wuntoklan" },
+  ["glisal"] = { 10, 6, "Glisal" }, ["fontain"] = { 22, 6, "Fontain" }, ["benu"] = { 12, 7, "Benu" },
+  ["barrak"] = { 14, 7, "Barrak" }, ["frixion"] = { 19, 7, "Frixion" }, ["norpisa"] = { 17, 8, "Norpisa" },
+  ["iota"] = { 15, 9, "Iota" }, ["valdorn"] = { 17, 9, "Valdorn" }, ["danica"] = { 19, 9, "Danica" },
+  ["vai"] = { 33, 9, "Vai" }, ["scatterhome-ca"] = { 12, 10, "Scatterhome-CA" },
+  ["scatterhome-cs"] = { 13, 10, "Scatterhome-CS" }, ["orpheon"] = { 21, 10, "Orpheon" },
+  ["barbella"] = { 28, 10, "Barbella" }, ["scatterhome-rs"] = { 13, 11, "Scatterhome-RS" },
+  ["aleph"] = { 17, 11, "Aleph" }, ["seanan"] = { 7, 12, "Seanan" }, ["gunurash"] = { 10, 12, "Gunurash" },
+  ["tethan"] = { 14, 12, "Tethan" }, ["vosan"] = { 30, 12, "Vosan" }, ["sahar"] = { 16, 13, "Sahar" },
+  ["octavia"] = { 10, 14, "Octavia" }, ["laskarid"] = { 41, 14, "Laskarid" },
+  ["elonova"] = { 15, 15, "Elonova" }, ["izaren"] = { 27, 16, "Izaren" }, ["inkke"] = { 12, 17, "Inkke" },
+  ["rensu"] = { 57, 17, "Rensu" }, ["eta zeniah"] = { 24, 18, "Eta Zeniah" },
+  ["gallen"] = { 19, 19, "Gallen" }, ["avars"] = { 7, 20, "Avars" }, ["pylos"] = { 8, 20, "Pylos" },
+  ["kholod"] = { 56, 20, "Kholod" }, ["paskal"] = { 18, 21, "Paskal" }, ["tycho"] = { 13, 24, "Tycho" },
+  ["hiza"] = { 56, 25, "Hiza" }, ["nocturne"] = { 8, 26, "Nocturne" }, ["atheni"] = { 27, 26, "Atheni" },
+}
+
+-- the starchart square of a zone: column, row (0-based), or nil if unknown
+function sh.zoneXY(zone)
+  if not zone then return nil end
+  local cc, rr = zone:match("^%a%a%-(%d%d)(%d%d)$")
+  if cc then return tonumber(cc) - 23, tonumber(rr) - 29 end
+  local z = sh.namedzones[sh.trim(zone):lower()]
+  if z then return z[1], z[2] end
+  return nil
+end
+
+-- distance in zones between two zones (nil if either isn't on the chart)
+function sh.zoneDist(a, b)
+  local ax, ay = sh.zoneXY(a)
+  local bx, by = sh.zoneXY(b)
+  if not (ax and bx) then return nil end
+  return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2)
+end
+
+-- the voidgate closest to a zone (like VOIDGATE NEAREST), and how far it is
+function sh.nearestGateTo(zone)
+  local best, bestd
+  for _, g in ipairs(sh.gates or {}) do
+    local d = sh.zoneDist(zone, g.zone)
+    if d and (not bestd or d &lt; bestd) then best, bestd = g, d end
+  end
+  return best, bestd
+end
+
+-- "3z" style distance from where you are, or nil
+function sh.zonesAway(zone)
+  local d = sh.pos and sh.zoneDist(sh.pos.zone, zone)
+  return d and math.floor(d + 0.5) or nil
+end
 
 -- ---------------------------------------------------------------- saving
 local function savefile() return getMudletHomeDir() .. "/nightstalker_spacehud.lua" end
@@ -5028,7 +5084,7 @@ function sh.load()
     if type(data.stations) == "table" and #data.stations &gt; 0 then sh.stations = data.stations end
     sh.ynorth = data.ynorth
     if type(data.pirates) == "table" then sh.pirates = data.pirates end
-    if type(data.gates) == "table" and #data.gates &gt; 0 then sh.gates = data.gates end
+    if type(data.gates) == "table" and #data.gates &gt; 0 and data.gates[1].zone then sh.gates = data.gates end
   end
 end
 
@@ -5538,9 +5594,9 @@ function sh.travelSpecs()
   local list = {}
   for _, st in ipairs(sh.stations) do list[#list + 1] = st end
   table.sort(list, function(a, b)
-    local ah, bh = here and a.zone:lower() == here, here and b.zone:lower() == here
-    if ah ~= bh then return ah end
     if a.go ~= b.go then return a.go end
+    local da, db = sh.zonesAway(a.zone) or 999, sh.zonesAway(b.zone) or 999
+    if da ~= db then return da &lt; db end
     return a.name &lt; b.name
   end)
   local specs = {}
@@ -5549,8 +5605,13 @@ function sh.travelSpecs()
     if st then
       local short = st.name:gsub("^The ", ""):gsub(" Station$", "")
       local samezone = here and st.zone:lower() == here
+      local away = sh.zonesAway(st.zone)
+      local gate = sh.nearestGateTo(st.zone)
       specs[i] = {
-        title = short, sub = string.format("%s %d,%d", st.zone, st.x, st.y),
+        title = short, sub = st.zone .. (away and (" · " .. away .. "z") or ""),
+        tip = string.format("%s, %s (%d, %d)%s%s", st.name, st.zone, st.x, st.y,
+          away and string.format("\n%d zones away", away) or "",
+          gate and ("\nnearest voidgate: " .. gate.name) or ""),
         color = samezone and "green" or "cyan",
         state = function() return st.go and "normal" or "off" end,
         offmsg = st.name .. " has no GO in your stations list.",
@@ -5605,13 +5666,10 @@ function sh.paintActions()
 end
 
 -- ---------------------------------------------------------------- voidgates (VOIDGATE MAP)
--- the voidgate nearest you on the last beacon scan
+-- the voidgate to head for: the one in your zone, else the closest by zone distance
 function sh.nearestGate()
-  local best
-  for _, c in ipairs(sh.contacts) do
-    if (c.desc or ""):lower():find("voidgate") and (not best or (c.dist or 999) &lt; (best.dist or 999)) then best = c end
-  end
-  return best
+  if not sh.pos then return nil end
+  return sh.nearestGateTo(sh.pos.zone)
 end
 
 function sh.gateSpecs()
@@ -5619,27 +5677,38 @@ function sh.gateSpecs()
   local near = sh.nearestGate()
   specs[1] = {
     title = "NEAREST GATE", color = "orange",
-    sub = near and string.format("%s %s %d,%d", near.dist or "?", near.dir or "", near.x or 0, near.y or 0) or "scan first",
+    sub = near and string.format("%s %d,%d", near.name, near.x, near.y) or "position unknown",
     state = function() return sh.nearestGate() and "hot" or "off" end,
-    offmsg = "No voidgate on your last beacon scan. Press BEACON (ship beacon) first.",
+    offmsg = "Your position isn't known yet (it comes from the space prompt).",
     fn = function()
       local g = sh.nearestGate()
       if g then send(string.format("ship travel to %s %d %d", g.zone, g.x, g.y)) end
     end,
+    tip = "ship travel to the closest voidgate",
   }
   local here = sh.pos and sh.pos.zone and sh.pos.zone:lower()
-  for i, g in ipairs(sh.gates or {}) do
+  local list = {}
+  for _, g in ipairs(sh.gates or {}) do list[#list + 1] = g end
+  table.sort(list, function(a, b)
+    local da, db = sh.zonesAway(a.zone) or 999, sh.zonesAway(b.zone) or 999
+    if da ~= db then return da &lt; db end
+    return a.name &lt; b.name
+  end)
+  for i, g in ipairs(list) do
     if i &gt; 22 then break end
     local route = sh.routeGate and sh.routeGate.gate == g.name:lower()
+    local away = sh.zonesAway(g.zone)
     specs[i + 1] = {
-      title = g.name:upper(), sub = route and ("for " .. sh.routeGate.dest) or "gatewarp",
-      color = (here and g.name:lower() == here) and "green" or "orange",
+      title = g.name:upper(),
+      sub = route and ("for " .. sh.routeGate.dest) or (g.zone .. (away and (" · " .. away .. "z") or "")),
+      color = (here and g.zone:lower() == here) and "green" or "orange",
       state = route and function() return "hot" end or nil,
-      fill = "ship gatewarp " .. g.name,
-      tip = "puts 'ship gatewarp " .. g.name .. "' on the command line (works while inside a voidgate)",
+      fill = "ship gatewarp " .. g.name:lower(),
+      tip = string.format("%s voidgate, %s (%d, %d)\nputs 'ship gatewarp %s' on the command line (works while inside a voidgate)",
+        g.name, g.zone, g.x, g.y, g.name:lower()),
     }
   end
-  specs[24] = { title = "REFRESH", sub = "voidgate map", color = "purple", cmd = "voidgate map" }
+  specs[24] = { title = "REFRESH", sub = "voidgate list", color = "purple", cmd = "voidgate list" }
   return specs
 end
 
@@ -5670,8 +5739,8 @@ function sh.paintPirates()
   end
   local here = sh.pos and sh.pos.zone and sh.pos.zone:lower()
   table.sort(list, function(a, b2)
-    local ah, bh = here and a.zone:lower() == here, here and b2.zone:lower() == here
-    if ah ~= bh then return ah end
+    local da, db = sh.zonesAway(a.zone) or 999, sh.zonesAway(b2.zone) or 999
+    if da ~= db then return da &lt; db end
     local sa, sb = strengthOrder[a.strength] or 9, strengthOrder[b2.strength] or 9
     if sa ~= sb then return sa &lt; sb end
     return a.zone &lt; b2.zone
@@ -5697,7 +5766,10 @@ function sh.paintPirates()
       string.format(sh.config.piratecmd, e.zone) .. "  (puts it on the command line)", true)
     cechoLink(win, string.format("&lt;ansi_cyan&gt;%-13s", e.type),
       string.format([[sym.spacehud.setPirateFilter(%q)]], e.type), "only show " .. e.type, true)
-    cecho(win, string.format("&lt;%s&gt;%s\n", strengthColour[e.strength] or "white", e.strength))
+    local away = sh.zonesAway(e.zone)
+    local gate = sh.nearestGateTo(e.zone)
+    cecho(win, string.format("&lt;%s&gt;%-7s&lt;dim_grey&gt;%4s  %s\n", strengthColour[e.strength] or "white", e.strength,
+      away and (away .. "z") or "", gate and ("via " .. gate.name) or ""))
   end
 end
 
@@ -6577,25 +6649,14 @@ function sh.stationsEnd()
   sh.newstations = nil
 end
 
--- ---------------------------------------------------------------- voidgates (VOIDGATE MAP)
--- Each X on a map row is a gate; the &lt;names&gt; at the end of the row are those gates, left to right.
+-- ---------------------------------------------------------------- voidgates (VOIDGATE LIST)
 function sh.gatesStart()
-  sh.newgates = { row = 0, list = {} }
+  sh.newgates = { list = {} }
 end
 
-function sh.gateRow(text)
-  local ng = sh.newgates
-  if not ng then return end
-  ng.row = ng.row + 1
-  local map = text:match("^([%.%a]+)")
-  if not map then return end
-  local names = {}
-  for name in text:gmatch("&lt;(%w+)&gt;") do names[#names + 1] = name end
-  local i = 0
-  for col in map:gmatch("()X") do
-    i = i + 1
-    if names[i] then table.insert(ng.list, { name = names[i], col = col, row = ng.row - 1 }) end
-  end
+function sh.gateRow(name, zone, x, y)
+  if not sh.newgates then return end
+  table.insert(sh.newgates.list, { name = sh.trim(name), zone = sh.trim(zone), x = tonumber(x), y = tonumber(y) })
 end
 
 -- "The closest voidgate to Omni is the Aleph voidgate."
@@ -6634,9 +6695,11 @@ function sh.pirateRow(zone, kind, strength)
   table.insert(np.list, { zone = sh.trim(zone), type = sh.trim(kind), strength = sh.trim(strength) })
 end
 
+-- a line of dashes: closes the voidgate or pirate list once it has rows
 function sh.pirateDashes()
   local np = sh.newpirates
   if np and np.stage == "rows" and #np.list &gt; 0 then sh.piratesEnd() end
+  if sh.newgates and #sh.newgates.list &gt; 0 then sh.gatesEnd() end
 end
 
 function sh.piratesEnd()
@@ -6711,7 +6774,7 @@ function sh.command(sub, arg)
     cecho("  &lt;cyan&gt;nsui turn &lt;command with %s&gt;&lt;white&gt; what the heading buttons send (now: " .. sh.config.turncmd .. ")\n")
     cecho("  &lt;cyan&gt;nsui list&lt;white&gt;                  show the Beacon list over the radar\n")
     cecho("  &lt;cyan&gt;nsui tab flight|mining|combat|utility|travel&lt;white&gt;\n")
-    cecho("  &lt;cyan&gt;nsui gates&lt;white&gt;                 voidgate list (TRAVEL tab)\n")
+    cecho("  &lt;cyan&gt;nsui gates&lt;white&gt;                 voidgates (TRAVEL tab), refreshed by VOIDGATE LIST\n")
     cecho("  &lt;cyan&gt;nsui pirates [type|all]&lt;white&gt;    pirate refinery list, optionally one type (e.g. diamene)\n")
     cecho("  &lt;cyan&gt;nsui piratecmd &lt;command with %s&gt;&lt;white&gt; what clicking a refinery puts on the command line\n")
     cecho("  &lt;cyan&gt;nsui reset&lt;white&gt;                 clear cooldowns, target and contacts\n")

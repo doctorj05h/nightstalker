@@ -11024,15 +11024,15 @@ disableTrigger("Honors Gag")</script>
 				<colorTriggerFgColor>#000000</colorTriggerFgColor>
 				<colorTriggerBgColor>#000000</colorTriggerBgColor>
 				<regexCodeList>
-					<string>Map of the Voidgates in Starmourn Sector:</string>
+					<string>&lt; Active voidgates in the sector &gt;</string>
 				</regexCodeList>
 				<regexCodePropertyList>
-					<integer>2</integer>
+					<integer>0</integer>
 				</regexCodePropertyList>
 			</Trigger>
 			<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 				<name>voidgates row</name>
-				<script>sym.spacehud.gateRow(line)</script>
+				<script>sym.spacehud.gateRow(matches[2], matches[3], matches[4], matches[5])</script>
 				<triggerType>0</triggerType>
 				<conditonLineDelta>0</conditonLineDelta>
 				<mStayOpen>0</mStayOpen>
@@ -11044,30 +11044,10 @@ disableTrigger("Honors Gag")</script>
 				<colorTriggerFgColor>#000000</colorTriggerFgColor>
 				<colorTriggerBgColor>#000000</colorTriggerBgColor>
 				<regexCodeList>
-					<string>return sym.spacehud and sym.spacehud.newgates ~= nil and line:find('^[%.%a][%.%a][%.%a][%.%a][%.%a]') ~= nil</string>
+					<string>^(\S+)\s{2,}(\S.*?) \((\d+), (\d+)\)\s*$</string>
 				</regexCodeList>
 				<regexCodePropertyList>
-					<integer>4</integer>
-				</regexCodePropertyList>
-			</Trigger>
-			<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
-				<name>voidgates end</name>
-				<script>sym.spacehud.gatesEnd()</script>
-				<triggerType>0</triggerType>
-				<conditonLineDelta>0</conditonLineDelta>
-				<mStayOpen>0</mStayOpen>
-				<mCommand></mCommand>
-				<packageName></packageName>
-				<mFgColor>#ff0000</mFgColor>
-				<mBgColor>#ffff00</mBgColor>
-				<mSoundFile></mSoundFile>
-				<colorTriggerFgColor>#000000</colorTriggerFgColor>
-				<colorTriggerBgColor>#000000</colorTriggerBgColor>
-				<regexCodeList>
-					<string>return sym.spacehud and sym.spacehud.newgates ~= nil and (isPrompt() or line:find('^[%.%a]') == nil)</string>
-				</regexCodeList>
-				<regexCodePropertyList>
-					<integer>4</integer>
+					<integer>1</integer>
 				</regexCodePropertyList>
 			</Trigger>
 			<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
@@ -11131,7 +11111,7 @@ disableTrigger("Honors Gag")</script>
 				</regexCodePropertyList>
 			</Trigger>
 			<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
-				<name>pirates end</name>
+				<name>lists end</name>
 				<script>sym.spacehud.pirateDashes()</script>
 				<triggerType>0</triggerType>
 				<conditonLineDelta>0</conditonLineDelta>
