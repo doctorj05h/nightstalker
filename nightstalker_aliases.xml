@@ -2716,6 +2716,20 @@ end</script>
 				</Alias>
 			</AliasGroup>
 		</AliasGroup>
+		<AliasGroup isActive="yes" isFolder="yes">
+			<name>space hud</name>
+			<script></script>
+			<command></command>
+			<packageName></packageName>
+			<regex></regex>
+			<Alias isActive="yes" isFolder="no">
+				<name>nsui</name>
+				<script>sym.spacehud.command(matches[2], matches[3])</script>
+				<command></command>
+				<packageName></packageName>
+				<regex>^nsui(?:\s+(\S+))?(?:\s+(.+))?$</regex>
+			</Alias>
+		</AliasGroup>
 	</AliasPackage>
 	<ActionPackage />
 	<ScriptPackage />

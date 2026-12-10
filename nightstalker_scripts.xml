@@ -4905,6 +4905,1581 @@ end</script>
 				<eventHandlerList />
 			</Script>
 		</ScriptGroup>
+		<ScriptGroup isActive="yes" isFolder="yes">
+			<name>space hud</name>
+			<packageName></packageName>
+			<script>-- Space HUD: a full-screen space layout that replaces the ground layout
+-- while you fly. Type "nsui" in game for its commands.</script>
+			<eventHandlerList />
+			<Script isActive="yes" isFolder="no">
+				<name>core</name>
+				<packageName></packageName>
+				<script>-- Nightstalker Space HUD: core (state, config, saving, helpers)
+-- Switches the whole screen to a space layout when the ship launches,
+-- and back to the normal ground layout when it docks (or with: nsui ground).
+-- Type "nsui" in game for help.
+
+sym = sym or {}
+sym.spacehud = sym.spacehud or {}
+local sh = sym.spacehud
+
+-- ---------------------------------------------------------------- settings
+sh.config = sh.config or {}
+local defaults = {
+  auto = true,                 -- switch layouts by itself on launch / dock
+  turncmd = "ship turn %s",    -- what the heading buttons send (%s = n, ne, e ...)
+  range = "auto",              -- radar range in space units, or "auto"
+  fontscale = 1.0,             -- text size multiplier (nsui font)
+}
+for k, v in pairs(defaults) do
+  if sh.config[k] == nil then sh.config[k] = v end
+end
+
+-- Where everything sits, in % of the Mudlet window: { x, y, width, height }.
+-- "main" is the area left for the game's own output window.
+sh.layout = {
+  strip   = { 0, 0, 100, 6 },
+  main    = { 0, 6, 36, 58 },
+  chat    = { 0, 64, 22, 36 },
+  crew    = { 22, 64, 14, 36 },
+  radar   = { 36, 6, 34, 56 },
+  target  = { 36, 62, 34, 38 },
+  helm    = { 70, 6, 30, 44 },
+  actions = { 70, 50, 30, 50 },
+}
+sh.headerheight = 2.4          -- panel title bar height, % of window height
+
+-- ship_bearing from GMCP: 1 = north, going clockwise
+sh.dirs   = { "n", "ne", "e", "se", "s", "sw", "w", "nw" }
+sh.arrows = { "&amp;#8593;", "&amp;#8599;", "&amp;#8594;", "&amp;#8600;", "&amp;#8595;", "&amp;#8601;", "&amp;#8592;", "&amp;#8598;" }
+sh.dirindex = {}
+for i, d in ipairs(sh.dirs) do sh.dirindex[d] = i end
+local dirwords = {
+  north = "n", northeast = "ne", east = "e", southeast = "se",
+  south = "s", southwest = "sw", west = "w", northwest = "nw",
+}
+sh.dirwords = dirwords
+
+-- ---------------------------------------------------------------- live state
+sh.active = sh.active or false
+sh.suppress = sh.suppress or false   -- set after docking so a stray prompt doesn't flip back
+sh.panels = sh.panels or {}
+sh.tricks = sh.tricks or {}          -- name -&gt; { cool = bool, flash = epoch, need = pct }
+sh.weapons = sh.weapons or {}        -- id -&gt; { name, ready, ammo }
+sh.contacts = sh.contacts or {}
+sh.sides = sh.sides or nil           -- shield side pips
+sh.tab = sh.tab or nil
+
+-- the station list from STATIONS (refreshed whenever you type it)
+sh.stations = sh.stations or {
+  { go = true,  name = "Atheni Station",          zone = "Atheni",         x = 65,  y = 120 },
+  { go = true,  name = "Barbella Station",        zone = "Barbella",       x = 203, y = 203 },
+  { go = true,  name = "Benu Station",            zone = "Benu",           x = 76,  y = 180 },
+  { go = true,  name = "The Celestine Crossings", zone = "Glisal",         x = 98,  y = 112 },
+  { go = true,  name = "Danica Transit Station",  zone = "Danica",         x = 170, y = 170 },
+  { go = true,  name = "Faleon Station",          zone = "Faleon",         x = 52,  y = 210 },
+  { go = true,  name = "Fontain Station",         zone = "Fontain",        x = 44,  y = 84 },
+  { go = true,  name = "Frixion Station",         zone = "Frixion",        x = 74,  y = 130 },
+  { go = true,  name = "Iota Station",            zone = "Iota",           x = 49,  y = 120 },
+  { go = true,  name = "Khayrat Station",         zone = "Vai",            x = 150, y = 130 },
+  { go = true,  name = "Kholod Station",          zone = "Kholod",         x = 199, y = 99 },
+  { go = true,  name = "Lekknis Station",         zone = "Lekknis",        x = 130, y = 176 },
+  { go = true,  name = "New Dikamazi Spaceport",  zone = "Iota",           x = 70,  y = 110 },
+  { go = false, name = "Nocturne Station",        zone = "Nocturne",       x = 66,  y = 66 },
+  { go = true,  name = "Omni Station",            zone = "Aleph",          x = 125, y = 125 },
+  { go = true,  name = "Paskal Station",          zone = "Paskal",         x = 135, y = 194 },
+  { go = true,  name = "Pi Station",              zone = "Pi",             x = 101, y = 80 },
+  { go = false, name = "Reshi Station",           zone = "Octavia",        x = 14,  y = 117 },
+  { go = true,  name = "Reynolds Spaceport",      zone = "Scatterhome-RS", x = 164, y = 174 },
+  { go = true,  name = "Seanan Station",          zone = "Seanan",         x = 200, y = 145 },
+  { go = true,  name = "The Starlily",            zone = "Orpheon",        x = 121, y = 129 },
+  { go = true,  name = "Tranquility Deepness",    zone = "Laskarid",       x = 100, y = 100 },
+  { go = true,  name = "Valdorn Station",         zone = "Valdorn",        x = 205, y = 90 },
+}
+
+-- ---------------------------------------------------------------- saving
+local function savefile() return getMudletHomeDir() .. "/nightstalker_spacehud.lua" end
+local function groundfile() return getMudletHomeDir() .. "/nightstalker_spacehud_ground.lua" end
+
+function sh.save()
+  local data = { config = sh.config, stations = sh.stations, ynorth = sh.ynorth }
+  pcall(table.save, savefile(), data)
+end
+
+function sh.load()
+  local data = {}
+  if io.exists(savefile()) and pcall(table.load, savefile(), data) then
+    for k, v in pairs(data.config or {}) do sh.config[k] = v end
+    if type(data.stations) == "table" and #data.stations &gt; 0 then sh.stations = data.stations end
+    sh.ynorth = data.ynorth
+  end
+end
+
+-- the ground layout is written to disk while the space HUD is up, so it can
+-- be put back even if Mudlet is closed mid-flight
+function sh.saveGroundFile(state)
+  pcall(table.save, groundfile(), state or {})
+end
+
+function sh.loadGroundFile()
+  local data = {}
+  if io.exists(groundfile()) and pcall(table.load, groundfile(), data) then return data end
+  return nil
+end
+
+function sh.clearGroundFile()
+  if io.exists(groundfile()) then os.remove(groundfile()) end
+end
+
+-- ---------------------------------------------------------------- helpers
+function sh.echo(msg)
+  cecho("\n&lt;a_darkgrey&gt;(&lt;cyan&gt;Space HUD&lt;a_darkgrey&gt;): &lt;white&gt;" .. msg .. "\n")
+end
+
+-- colours used on top of the active Nightstalker look
+sh.C = {
+  cyan = "#36d6d6", purple = "#a99bff", gold = "#f2c94c", orange = "#f39a3c",
+  red = "#ff5a5a", green = "#3ee08a", blue = "#3aa0ff", white = "#e6ebff", grey = "#6c7499",
+  hull = "#b07a1f", shield = "#2672c9", cap = "#8a3fc9",
+}
+
+function sh.theme()
+  local t = (sym.ui and sym.ui.theme) or {}
+  return {
+    panel = t.panel or "#0d0f17", bg = t.bg or "#07080d",
+    border = t.border or "#22263a", soft = t.borderSoft or "#1a1e2e",
+    text = t.text or "#cfd6e6", dim = t.textDim or "#8a93b8",
+    accent = t.accent or "#7b84ff", font = t.font or "Ubuntu Mono",
+    gaugeBack = t.gaugeBack or "#151826",
+  }
+end
+
+-- "#rrggbb" -&gt; "rgba(r,g,b,a)"
+function sh.rgba(hex, a)
+  hex = (hex or "#ffffff"):gsub("#", "")
+  local r = tonumber(hex:sub(1, 2), 16) or 255
+  local g = tonumber(hex:sub(3, 4), 16) or 255
+  local b = tonumber(hex:sub(5, 6), 16) or 255
+  return string.format("rgba(%d,%d,%d,%d%%)", r, g, b, math.floor((a or 1) * 100))
+end
+
+-- text size in pixels, from the window width: big screens get big text,
+-- laptops get small text. mult scales it for titles / small print.
+function sh.fs(mult)
+  local w = getMainWindowSize()
+  local base = math.floor((w or 1600) * 0.0078 * (sh.config.fontscale or 1) + 0.5)
+  base = math.max(9, math.min(22, base))
+  return math.max(7, math.floor(base * (mult or 1) + 0.5))
+end
+
+function sh.span(text, colour, mult, bold)
+  return string.format('&lt;span style="color:%s; font-size:%dpx;%s"&gt;%s&lt;/span&gt;',
+    colour or sh.theme().text, sh.fs(mult), bold and " font-weight:bold;" or "", text)
+end
+
+function sh.vital(key)
+  local v = gmcp and gmcp.Char and gmcp.Char.Vitals
+  return v and tonumber(v[key])
+end
+
+function sh.now()
+  return getEpoch and getEpoch() or os.time()
+end
+
+function sh.trim(s)
+  return ((s or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+sh.load()
+</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>widgets</name>
+				<packageName></packageName>
+				<script>-- Nightstalker Space HUD: building blocks (panels, buttons, button grids)
+local sh = sym.spacehud
+
+local function pct(n) return string.format("%.3f%%", n) end
+sh.pct = pct
+
+-- A panel: a box with a title bar and a body, placed by sh.layout[key].
+function sh.newPanel(key, title, noheader)
+  local r = sh.layout[key]
+  local p = sh.panels[key] or {}
+  p.key, p.title, p.right = key, title, p.right or ""
+  p.box = Geyser.Container:new({
+    name = "nsHUD." .. key, x = pct(r[1]), y = pct(r[2]), width = pct(r[3]), height = pct(r[4]),
+  })
+  p.bg = Geyser.Label:new({ name = "nsHUD." .. key .. ".bg", x = 0, y = 0, width = "100%", height = "100%" }, p.box)
+  local hp = noheader and 0 or (sh.headerheight / r[4] * 100)
+  if not noheader then
+    p.head = Geyser.Label:new({ name = "nsHUD." .. key .. ".head", x = 0, y = 0, width = "100%", height = pct(hp) }, p.box)
+  end
+  p.body = Geyser.Container:new({
+    name = "nsHUD." .. key .. ".body", x = "1%", y = pct(hp + 0.8), width = "98%", height = pct(100 - hp - 1.6),
+  }, p.box)
+  p.box:hide()
+  sh.panels[key] = p
+  return p
+end
+
+function sh.stylePanel(p)
+  local t = sh.theme()
+  p.bg:setStyleSheet(string.format("background-color:%s; border:1px solid %s;", t.panel, t.border))
+  if p.head then
+    p.head:setStyleSheet(string.format(
+      "background-color:%s; border:1px solid %s; padding-left:6px; padding-right:6px;", t.bg, t.border))
+    sh.paintHead(p)
+  end
+end
+
+function sh.paintHead(p)
+  if not p.head then return end
+  local t = sh.theme()
+  p.head:echo(string.format(
+    '&lt;table width="100%%" cellspacing="0" cellpadding="0"&gt;&lt;tr&gt;&lt;td&gt;%s&lt;/td&gt;&lt;td align="right"&gt;%s&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;',
+    sh.span("&amp;#8801; " .. p.title, t.accent, 0.8, false), sh.span(p.right or "", p.rightcolour or t.dim, 0.75)))
+end
+
+-- ---------------------------------------------------------------- buttons
+-- A button's look comes from its spec:
+--   title, sub      : two lines of text
+--   color           : key of sh.C
+--   cmd / fill / fn : what a click does (send it, put it on the command line, or call it)
+--   state()         : optional, returns "normal", "hot", "cool", "off" or "flash"
+--   subfn()         : optional, replaces sub with live text
+function sh.newButton(parent, name, x, y, w, h)
+  local b = { name = name }
+  b.label = Geyser.Label:new({ name = name, x = x, y = y, width = w, height = h }, parent)
+  b.label:setClickCallback(function() sh.press(b) end)
+  return b
+end
+
+function sh.press(b)
+  local s = b.spec
+  if not s then return end
+  local state = s.state and s.state() or "normal"
+  if state == "off" and not s.always then
+    if s.offmsg then sh.echo(s.offmsg) end
+    return
+  end
+  if s.fn then
+    s.fn(b)
+  elseif s.cmd then
+    send(s.cmd)
+  elseif s.fill then
+    clearCmdLine()
+    printCmdLine(s.fill)
+  end
+end
+
+function sh.paintButton(b)
+  local s = b.spec
+  if not s then
+    b.label:hide()
+    return
+  end
+  b.label:show()
+  local t = sh.theme()
+  local col = sh.C[s.color or "cyan"] or s.color or t.text
+  local state = s.state and s.state() or "normal"
+  local fg, subc, border, bw, bg = col, t.dim, sh.rgba(col, 0.45), 1,
+    "qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #171b2a, stop:1 #10131e)"
+  if state == "hot" then
+    border, bw, bg = col, 2, sh.rgba(col, 0.16)
+  elseif state == "cool" or state == "off" then
+    fg, subc, border = sh.rgba(col, 0.35), sh.rgba(t.dim, 0.5), sh.rgba(col, 0.15)
+  elseif state == "flash" then
+    fg, border, bw, bg = "#ffffff", sh.C.red, 2, sh.rgba(sh.C.red, 0.35)
+  end
+  b.label:setStyleSheet(string.format([[
+    QLabel { background: %s; border: %dpx solid %s; border-radius: 4px; }
+    QLabel::hover { background: %s; border: %dpx solid %s; }]],
+    bg, bw, border, sh.rgba(col, 0.2), bw, col))
+  local sub = s.subfn and s.subfn() or s.sub
+  local html = sh.span(s.title or "", fg, s.big and 1.5 or 0.9, true)
+  if sub and sub ~= "" then html = html .. "&lt;br&gt;" .. sh.span(sub, subc, 0.68) end
+  b.label:echo("&lt;center&gt;" .. html .. "&lt;/center&gt;")
+  if b.tip ~= (s.tip or s.cmd or s.fill) then
+    b.tip = s.tip or s.cmd or s.fill
+    if b.label.setToolTip and b.tip then pcall(b.label.setToolTip, b.label, b.tip) end
+  end
+end
+
+-- cols x rows of buttons filling parent, gaps in %
+function sh.newGrid(parent, prefix, cols, rows, gapx, gapy, x0, y0, w0, h0)
+  x0, y0, w0, h0 = x0 or 0, y0 or 0, w0 or 100, h0 or 100
+  gapx, gapy = gapx or 2, gapy or 2.5
+  local list = {}
+  local cw = (w0 - gapx * (cols - 1)) / cols
+  local ch = (h0 - gapy * (rows - 1)) / rows
+  for r = 0, rows - 1 do
+    for c = 0, cols - 1 do
+      local i = r * cols + c + 1
+      list[i] = sh.newButton(parent, prefix .. i,
+        pct(x0 + c * (cw + gapx)), pct(y0 + r * (ch + gapy)), pct(cw), pct(ch))
+    end
+  end
+  return list
+end
+
+function sh.fillGrid(grid, specs)
+  for i, b in ipairs(grid) do
+    b.spec = specs[i]
+    sh.paintButton(b)
+  end
+end
+
+function sh.newLabel(parent, name, x, y, w, h)
+  local l = Geyser.Label:new({ name = name, x = x, y = y, width = w, height = h }, parent)
+  l:setStyleSheet("background-color: rgba(0,0,0,0);")
+  return l
+end
+
+-- a slim gauge in the theme colours
+function sh.newGauge(parent, name, x, y, w, h)
+  local g = Geyser.Gauge:new({ name = name, x = x, y = y, width = w, height = h }, parent)
+  return g
+end
+
+function sh.styleGauge(g, colour, alert)
+  local t = sh.theme()
+  g.front:setStyleSheet(string.format("background-color:%s; border-radius:2px;", colour))
+  g.back:setStyleSheet(string.format("background-color:%s; border:1px solid %s; border-radius:2px;",
+    t.gaugeBack, alert and sh.C.red or t.border))
+end
+</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>panels</name>
+				<packageName></packageName>
+				<script>-- Nightstalker Space HUD: the panels (vitals strip, helm, actions, target)
+local sh = sym.spacehud
+local pct = sh.pct
+
+-- ================================================================ vitals strip
+function sh.buildStrip()
+  local p = sh.newPanel("strip", "", true)
+  p.hull   = sh.newGauge(p.body, "nsHUD.strip.hull", "0%", "35%", "21%", "55%")
+  p.shield = sh.newGauge(p.body, "nsHUD.strip.shield", "23%", "35%", "21%", "55%")
+  p.cap    = sh.newGauge(p.body, "nsHUD.strip.cap", "46%", "35%", "21%", "55%")
+  p.caption = sh.newLabel(p.body, "nsHUD.strip.caption", "0%", "0%", "67%", "35%")
+  p.capmark = Geyser.Label:new({ name = "nsHUD.strip.capmark", x = "50%", y = "30%", width = 3, height = "65%" }, p.body)
+  p.capmark:hide()
+  p.info = sh.newLabel(p.body, "nsHUD.strip.info", "69%", "0%", "31%", "100%")
+end
+
+function sh.paintStrip()
+  local p = sh.panels.strip
+  if not p then return end
+  local t = sh.theme()
+  local hull, hullmax = sh.vital("ship_hull") or 0, sh.vital("ship_hull_max") or 1
+  local shd, shdmax = sh.vital("ship_shield") or 0, sh.vital("ship_shield_max") or 1
+  local cap, capmax = sh.vital("ship_cap") or 0, sh.vital("ship_cap_max") or 1
+  local cappct = sh.cappct or math.floor(cap / math.max(capmax, 1) * 100 + 0.5)
+
+  local hit = sh.hitflash and sh.hitflash &gt; sh.now()
+  sh.styleGauge(p.hull, sh.C.hull)
+  sh.styleGauge(p.shield, sh.C.shield, hit)
+  sh.styleGauge(p.cap, sh.C.cap, sh.capneed and cappct &lt; sh.capneed)
+  p.hull:setValue(hull, math.max(hullmax, 1), sh.span(string.format("&amp;nbsp;%d / %d", hull, hullmax), "#ffffff", 0.75))
+  p.shield:setValue(shd, math.max(shdmax, 1), sh.span(string.format("&amp;nbsp;%d / %d", shd, shdmax), "#ffffff", 0.75))
+  p.cap:setValue(math.max(cappct, 0), 100, sh.span(string.format("&amp;nbsp;%d%%%s", cappct,
+    sh.capneed and string.format("  (need %d%%)", sh.capneed) or ""), "#ffffff", 0.75))
+
+  -- marker on the capacitor bar at the charge the last trick needed
+  if sh.capneed and cappct &lt; sh.capneed then
+    p.capmark:move(pct(46 + 21 * sh.capneed / 100), "30%")
+    p.capmark:setStyleSheet("background-color:" .. sh.C.red .. ";")
+    p.capmark:show()
+  else
+    p.capmark:hide()
+  end
+
+  local cells = '&lt;table width="100%%" cellspacing="0" cellpadding="0"&gt;&lt;tr&gt;'
+    .. '&lt;td width="31%%"&gt;%s&lt;/td&gt;&lt;td width="2%%"&gt;&lt;/td&gt;&lt;td width="31%%"&gt;%s&lt;/td&gt;&lt;td width="2%%"&gt;&lt;/td&gt;&lt;td&gt;%s&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;'
+  p.caption:echo(string.format(cells,
+    sh.span("HULL", t.dim, 0.7), sh.span("SHIELD" .. (hit and "  &amp;#9888;" or ""), hit and sh.C.red or t.dim, 0.7),
+    sh.span("CAPACITOR", t.dim, 0.7)))
+
+  local speed = sh.speed or sh.vital("ship_speed") or 0
+  local h = sh.heading()
+  local badges = {}
+  if sh.combat then badges[#badges + 1] = sh.span("&amp;nbsp;COMBAT&amp;nbsp;", sh.C.red, 0.75, true) end
+  if sh.target then badges[#badges + 1] = sh.span("&amp;nbsp;TGT&amp;nbsp;", sh.C.gold, 0.75, true) end
+  local loc = sh.pos and string.format("%s (%d, %d)", sh.pos.zone, sh.pos.x, sh.pos.y) or "position unknown"
+  p.info:echo(string.format(
+    '&lt;table width="100%%"&gt;&lt;tr&gt;&lt;td&gt;%s %s&lt;br&gt;%s&lt;/td&gt;&lt;td&gt;%s %s&lt;/td&gt;&lt;td align="right"&gt;%s&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;',
+    sh.span("SPD", t.dim, 0.7), sh.span(tostring(speed), sh.C.green, 1.3, true),
+    sh.span(sh.maxpct and ("max " .. sh.maxpct .. "%") or "", t.dim, 0.65),
+    sh.span("HDG", t.dim, 0.7), sh.span(h and sh.dirs[h]:upper() or "?", sh.C.cyan, 1.3, true),
+    sh.span(loc, t.dim, 0.7) .. "&lt;br&gt;" .. table.concat(badges, " ")))
+end
+
+-- current heading 1..8: a recent rotation line wins over GMCP for a moment
+function sh.heading()
+  if sh.turning and sh.turning.until_ &gt; sh.now() then return sh.turning.dir end
+  local b = sh.vital("ship_bearing")
+  if b and b &gt;= 1 and b &lt;= 8 then return b end
+  return nil
+end
+
+-- ================================================================ helm
+function sh.buildHelm()
+  local p = sh.newPanel("helm", "HELM")
+  p.compass = sh.newGrid(p.body, "nsHUD.helm.c", 3, 3, 2, 2.5, 0, 0, 74, 100)
+  p.throttle = sh.newGrid(p.body, "nsHUD.helm.t", 1, 4, 2, 2.5, 76, 0, 24, 100)
+end
+
+local compassOrder = { "nw", "n", "ne", "w", nil, "e", "sw", "s", "se" }
+
+function sh.paintHelm()
+  local p = sh.panels.helm
+  if not p then return end
+  local specs = {}
+  for i = 1, 9 do
+    local d = compassOrder[i]
+    if i == 5 then
+      specs[i] = { title = "&amp;#9632;", sub = "HALT", color = "red", cmd = "ship halt", big = true }
+    else
+      local idx = sh.dirindex[d]
+      specs[i] = {
+        title = sh.arrows[idx], sub = d:upper(), color = "cyan", big = true,
+        cmd = string.format(sh.config.turncmd, d),
+        state = function() return sh.heading() == idx and "hot" or "normal" end,
+      }
+    end
+  end
+  sh.fillGrid(p.compass, specs)
+  sh.fillGrid(p.throttle, {
+    { title = "THRUST", sub = "100%", color = "green", cmd = "ship thrust 100" },
+    { title = "THRUST", sub = "50%", color = "green", cmd = "ship thrust 50" },
+    { title = "THRUST", sub = "25%", color = "green", cmd = "ship thrust 25" },
+    { title = "HALT", sub = "ship halt", color = "red", cmd = "ship halt" },
+  })
+end
+
+-- ================================================================ tricks
+-- the game names used in "can once again perform the X maneuver"
+local trickNames = {
+  skip = "skip", flyby = "flyby", ["fly-by"] = "flyby", reversethrust = "reversethrust",
+  reverse = "reversethrust", ["reverse thrust"] = "reversethrust", reflexes = "reflexes",
+  ["180"] = "180", overload = "overload",
+}
+function sh.trickKey(name)
+  name = sh.trim((name or ""):lower())
+  return trickNames[name] or name:gsub("%s", "")
+end
+
+local function trickState(key)
+  return function()
+    local tr = sh.tricks[key]
+    if not tr then return "normal" end
+    if tr.flash and tr.flash &gt; sh.now() then return "flash" end
+    if tr.cool then return "cool" end
+    return "normal"
+  end
+end
+
+local function trickSub(key, default)
+  return function()
+    local tr = sh.tricks[key]
+    if tr and tr.flash and tr.flash &gt; sh.now() and tr.need then return "need " .. tr.need .. "% cap" end
+    if tr and tr.cool then return "cooldown" end
+    return default
+  end
+end
+
+local function trick(key, title, extra)
+  local s = {
+    title = title, color = "purple", state = trickState(key), subfn = trickSub(key, "ready"),
+    cmd = "ship perform " .. key, tip = "ship perform " .. key,
+  }
+  for k, v in pairs(extra or {}) do s[k] = v end
+  return s
+end
+
+-- ================================================================ actions
+sh.tabs = { "FLIGHT", "MINING", "COMBAT", "UTILITY", "TRAVEL" }
+
+function sh.buildActions()
+  local p = sh.newPanel("actions", "ACTIONS")
+  p.tabs = {}
+  local n = #sh.tabs
+  for i, name in ipairs(sh.tabs) do
+    local w = (100 - (n - 1)) / n
+    local l = Geyser.Label:new({ name = "nsHUD.actions.tab" .. i, x = pct((i - 1) * (w + 1)), y = 0, width = pct(w), height = "8%" }, p.body)
+    l:setClickCallback(function() sh.setTab(name) end)
+    p.tabs[name] = l
+  end
+  p.grid = sh.newGrid(p.body, "nsHUD.actions.b", 3, 4, 2, 2.5, 0, 10, 100, 90)
+  p.travel = sh.newGrid(p.body, "nsHUD.actions.s", 3, 8, 1.5, 1.2, 0, 10, 100, 90)
+end
+
+function sh.setTab(name)
+  sh.tab = name
+  sh.paintActions()
+end
+
+local function hasWeapons()
+  if next(sh.weapons) then return true end
+  return sym.space and type(sym.space.weapon) == "table" and next(sym.space.weapon) ~= nil
+end
+sh.hasWeapons = hasWeapons
+
+local function shipTarget()
+  return target or (sym and sym.target)
+end
+
+function sh.tabSpecs(name)
+  local noweap = function() return hasWeapons() and "normal" or "off" end
+  local needtgt = function() return shipTarget() and "normal" or "off" end
+  if name == "FLIGHT" then
+    return {
+      trick("skip", "SKIP"), trick("flyby", "FLYBY"), trick("reversethrust", "REVERSE"),
+      trick("reflexes", "REFLEXES"), trick("180", "180"),
+      trick("overload", "OVERLOAD", { cmd = false, fill = "ship perform overload ",
+        tip = "puts 'ship perform overload ' on the command line: add the distance" }),
+      { title = "BEACON", sub = "ship beacon", color = "cyan", cmd = "ship beacon" },
+      { title = "PATH SCAN", sub = "obstacles", color = "cyan", cmd = "ship path scan" },
+      { title = "MAX SPEED", sub = "% →cmdline", color = "green", fill = "ship maxspeed " },
+      { title = "TRAVEL", sub = "stations", color = "cyan", fn = function() sh.setTab("TRAVEL") end },
+      { title = "DOCK", sub = "ship dock", color = "cyan", cmd = "ship dock" },
+      { title = "GATEWARP", sub = "→cmdline", color = "orange", fill = "ship gatewarp " },
+    }
+  elseif name == "MINING" then
+    return {
+      { title = "PROBE", sub = "asteroid", color = "orange", cmd = "ship probe asteroid" },
+      { title = "TETHER", sub = "asteroid", color = "orange", cmd = "ship tether asteroid" },
+      { title = "UNTETHER", sub = "release", color = "orange", cmd = "ship untether" },
+      { title = "CRUSH", sub = "into cargo", color = "orange", cmd = "ship crush" },
+      { title = "CRUSH", sub = "stop", color = "red", cmd = "ship crush stop" },
+      { title = "DELIVER", sub = "mothership", color = "orange", cmd = "ship deliver" },
+      { title = "SCOOPS", sub = "deploy", color = "gold", cmd = "ship deploy scoops" },
+      { title = "SCOOPS", sub = "release", color = "gold", cmd = "ship release scoops" },
+      { title = "COMPRESS", sub = "gas", color = "gold", cmd = "ship compress" },
+      { title = "COMPRESS", sub = "stop", color = "red", cmd = "ship compress stop" },
+      { title = "MAT.SCAN", sub = "asteroid", color = "cyan", cmd = "ship materialscan asteroid" },
+      { title = "MAT.SCAN", sub = "gas", color = "cyan", cmd = "ship materialscan gas" },
+    }
+  elseif name == "COMBAT" then
+    return {
+      { title = "TARGET", sub = "nearest ship", color = "red", fn = function() sh.targetNearest() end },
+      { title = "CLEAR", sub = "target none", color = "grey", cmd = "ship target none" },
+      { title = "FIRE", sub = "weapons", color = "red", state = noweap, fn = function() sh.fire() end,
+        offmsg = "This ship has no weapons." },
+      { title = "AUTOFIRE", sub = "shipaf", color = "red", state = noweap, fn = function() expandAlias("shipaf") end,
+        offmsg = "This ship has no weapons." },
+      { title = "COUNTER", sub = "measures", color = "gold", cmd = "ship countermeasures" },
+      { title = "SCAN", sub = "target", color = "cyan", state = needtgt,
+        fn = function() send("ship scan " .. shipTarget()) end, offmsg = "No ship target." },
+      { title = "SHIELD", sub = sh.sideSub("front"), color = "blue", cmd = "ship shield front" },
+      { title = "SHIELD", sub = sh.sideSub("rear"), color = "blue", cmd = "ship shield rear" },
+      { title = "SHIELD", sub = sh.sideSub("left"), color = "blue", cmd = "ship shield left" },
+      { title = "SHIELD", sub = sh.sideSub("right"), color = "blue", cmd = "ship shield right" },
+      { title = "REPAIR", sub = "auto", color = "green", cmd = "ship repair auto" },
+      { title = "REPAIR", sub = "hull", color = "green", cmd = "ship repair hull" },
+    }
+  elseif name == "UTILITY" then
+    return {
+      { title = "VITALS", sub = "ship vitals", color = "cyan", cmd = "ship vitals" },
+      { title = "INFO", sub = "ship info", color = "cyan", cmd = "ship info" },
+      { title = "DAMAGE", sub = "details", color = "cyan", cmd = "ship details damage" },
+      { title = "CARGO", sub = "details", color = "cyan", cmd = "ship details cargo" },
+      { title = "MODULES", sub = "details", color = "cyan", cmd = "ship details modules" },
+      { title = "WEAPONS", sub = "details", color = "cyan", cmd = "ship details weapons" },
+      { title = "POWER", sub = "details", color = "cyan", cmd = "ship details power" },
+      { title = "CYCLES", sub = "details", color = "cyan", cmd = "ship details cycles" },
+      { title = "STARCHART", sub = "map", color = "cyan", cmd = "starchart" },
+      { title = "BEACON", sub = sh.listOn and "list: on" or "list: off", color = "cyan",
+        fn = function() sh.toggleList() end, tip = "show your Beacon window over the radar" },
+      { title = "RESTART", sub = "comp →cmdline", color = "orange", fill = "ship restart " },
+      { title = "GROUND UI", sub = "nsui ground", color = "purple", fn = function() sh.ground() end },
+    }
+  end
+  return {}
+end
+
+function sh.sideSub(side)
+  local n = sh.sides and sh.sides[side]
+  return side .. (n and (" " .. string.rep("&amp;#9679;", math.min(n, 10))) or "")
+end
+
+function sh.travelSpecs()
+  local here = sh.pos and sh.pos.zone and sh.pos.zone:lower()
+  local list = {}
+  for _, st in ipairs(sh.stations) do list[#list + 1] = st end
+  table.sort(list, function(a, b)
+    local ah, bh = here and a.zone:lower() == here, here and b.zone:lower() == here
+    if ah ~= bh then return ah end
+    if a.go ~= b.go then return a.go end
+    return a.name &lt; b.name
+  end)
+  local specs = {}
+  for i = 1, 23 do
+    local st = list[i]
+    if st then
+      local short = st.name:gsub("^The ", ""):gsub(" Station$", "")
+      local samezone = here and st.zone:lower() == here
+      specs[i] = {
+        title = short, sub = string.format("%s %d,%d", st.zone, st.x, st.y),
+        color = samezone and "green" or "cyan",
+        state = function() return st.go and "normal" or "off" end,
+        offmsg = st.name .. " has no GO in your stations list.",
+        cmd = "ship travel to " .. st.name:gsub("^The ", ""):lower(),
+      }
+    end
+  end
+  specs[24] = { title = "REFRESH", sub = "stations", color = "purple", cmd = "stations" }
+  return specs
+end
+
+function sh.paintActions()
+  local p = sh.panels.actions
+  if not p then return end
+  local t = sh.theme()
+  sh.tab = sh.tab or (hasWeapons() and "COMBAT" or "FLIGHT")
+  for name, l in pairs(p.tabs) do
+    local on = name == sh.tab
+    l:setStyleSheet(string.format(
+      "QLabel { background-color:%s; border:1px solid %s; border-bottom:2px solid %s; } QLabel::hover { background-color:%s; }",
+      on and t.soft or t.bg, t.border, on and t.accent or t.border, sh.rgba(t.accent, 0.2)))
+    l:echo("&lt;center&gt;" .. sh.span(name, on and t.text or t.dim, 0.75, on) .. "&lt;/center&gt;")
+  end
+  if sh.tab == "TRAVEL" then
+    for _, b in ipairs(p.grid) do b.label:hide() end
+    sh.fillGrid(p.travel, sh.travelSpecs())
+  else
+    for _, b in ipairs(p.travel) do b.label:hide() end
+    sh.fillGrid(p.grid, sh.tabSpecs(sh.tab))
+  end
+end
+
+-- ================================================================ target card
+function sh.buildTarget()
+  local p = sh.newPanel("target", "TARGET")
+  p.info = sh.newLabel(p.body, "nsHUD.target.info", "0%", "0%", "56%", "100%")
+  p.grid = sh.newGrid(p.body, "nsHUD.target.b", 2, 3, 3, 3, 58, 0, 42, 100)
+end
+
+local function compColour(v)
+  if v &gt;= 92.5 then return sh.C.green elseif v &gt;= 70 then return sh.C.gold
+  elseif v &gt;= 30 then return sh.C.orange else return sh.C.red end
+end
+
+function sh.paintTarget()
+  local p = sh.panels.target
+  if not p then return end
+  local t = sh.theme()
+  local tg = sh.target
+  local lines = {}
+  local function add(s) lines[#lines + 1] = s end
+
+  if tg then
+    local stateText = ({ pending = "pending", locking = "locking&amp;#8230;", locked = "LOCKED" })[tg.state] or tg.state
+    local stateCol = ({ pending = t.dim, locking = sh.C.gold, locked = sh.C.red })[tg.state] or t.dim
+    p.title, p.right, p.rightcolour = "TARGET", stateText, stateCol
+    add(sh.span("&amp;#10005; " .. tg.name, sh.C.red, 1.15, true))
+    local bits = {}
+    if tg.range then bits[#bits + 1] = "range " .. tg.range .. "su" end
+    local c = tg.contact
+    if c then bits[#bits + 1] = string.format("dist %s %s", c.dist or "?", c.dir or "") end
+    add(sh.span(table.concat(bits, " &amp;middot; "), t.dim, 0.75))
+    if target_ship_hull and target_ship_name and tg.name:lower():find(tostring(target_ship_name):lower(), 1, true) then
+      add(sh.span("Hull ", t.dim, 0.8) .. sh.span(target_ship_hull, sh.C.hull, 0.9, true)
+        .. sh.span("  Shield ", t.dim, 0.8) .. sh.span(target_ship_shield or "?", sh.C.blue, 0.9, true))
+    end
+    if (sh.damage or 0) &gt; 0 then
+      add(sh.span(string.format("Damage taken: %d", sh.damage), sh.C.orange, 0.8))
+    end
+  else
+    p.title, p.right, p.rightcolour = "SHIP STATUS", "no target", t.dim
+    local v = gmcp and gmcp.Char and gmcp.Char.Vitals or {}
+    add(sh.span(v.ship_name or "Ship", sh.C.gold, 1.0, true))
+    local comps = {
+      { "Engine", "ship_dmg_engine", "engine_bf" }, { "Shield", "ship_dmg_shield", "shield_bf" },
+      { "Capacitor", "ship_dmg_cap", "capacitor_bf" }, { "Sensor", "ship_dmg_sensor", "sensor_bf" },
+      { "Shipsim", "ship_dmg_sim", "sim_bf" },
+    }
+    for _, comp in ipairs(comps) do
+      local hp = 100 - (tonumber(v[comp[2]]) or 0)
+      local bf = _G[comp[3]]
+      local warn = bf and bf ~= "No" and sh.span("  BACKFIRING", sh.C.red, 0.7, true) or ""
+      add(sh.span(string.format("%-10s", comp[1]):gsub(" ", "&amp;nbsp;"), t.dim, 0.8)
+        .. sh.span(hp .. "%", compColour(hp), 0.8, true) .. warn)
+    end
+    if sh.sides then
+      add(sh.span(string.format("Shields F%d R%d L%d R%d",
+        sh.sides.front or 0, sh.sides.rear or 0, sh.sides.left or 0, sh.sides.right or 0), sh.C.blue, 0.75))
+    end
+  end
+
+  -- weapons, from your weapon tracking and the ready/ammo lines
+  local wl = {}
+  for id, w in pairs(sh.weapons) do
+    wl[#wl + 1] = sh.span((w.ready and "&amp;#9679; " or "&amp;#9675; ") .. (w.name or "#" .. id), w.ready and sh.C.green or t.dim, 0.7)
+      .. (w.ammo and sh.span(" " .. w.ammo, t.dim, 0.65) or "")
+  end
+  if #wl &gt; 0 then
+    table.sort(wl)
+    add(table.concat(wl, "&lt;br&gt;"))
+  end
+  p.info:echo(table.concat(lines, "&lt;br&gt;"))
+  sh.paintHead(p)
+
+  local specs
+  if tg then
+    specs = {
+      { title = "FIRE", sub = "weapons", color = "red", fn = function() sh.fire() end,
+        state = function() return sh.hasWeapons() and "normal" or "off" end, offmsg = "This ship has no weapons." },
+      { title = "AUTOFIRE", sub = "shipaf", color = "red", fn = function() expandAlias("shipaf") end,
+        state = function() return sh.hasWeapons() and "normal" or "off" end, offmsg = "This ship has no weapons." },
+      { title = "COUNTER", sub = "measures", color = "gold", cmd = "ship countermeasures" },
+      { title = "SCAN", sub = "target", color = "cyan", fn = function() send("ship scan " .. (shipTarget() or "")) end },
+      { title = "CLEAR", sub = "target none", color = "grey", cmd = "ship target none" },
+      { title = "REPAIR", sub = "auto", color = "green", cmd = "ship repair auto" },
+    }
+  else
+    local restart
+    for _, comp in ipairs({ { "engine", "engine_bf" }, { "shield", "shield_bf" }, { "capacitor", "capacitor_bf" },
+      { "sensor", "sensor_bf" }, { "shipsim", "sim_bf" } }) do
+      local bf = _G[comp[2]]
+      if not restart and bf and bf ~= "No" then
+        restart = { title = "RESTART", sub = comp[1], color = "red", cmd = "ship restart " .. comp[1], state = function() return "hot" end }
+      end
+    end
+    specs = {
+      { title = "TARGET", sub = "nearest ship", color = "red", fn = function() sh.targetNearest() end },
+      { title = "BEACON", sub = "scan", color = "cyan", cmd = "ship beacon" },
+      { title = "REPAIR", sub = "auto", color = "green", cmd = "ship repair auto" },
+      { title = "REPAIR", sub = "hull", color = "green", cmd = "ship repair hull" },
+      restart or { title = "DAMAGE", sub = "details", color = "cyan", cmd = "ship details damage" },
+      { title = "VITALS", sub = "ship vitals", color = "cyan", cmd = "ship vitals" },
+    }
+  end
+  sh.fillGrid(p.grid, specs)
+end
+
+-- FIRE: your weapon routine when the ship has weapons
+function sh.fire()
+  if not sh.hasWeapons() then return sh.echo("This ship has no weapons.") end
+  if type(fireWeapons) == "function" and sym.space and type(sym.space.weapon) == "table" and next(sym.space.weapon) then
+    fireWeapons()
+  else
+    for id, w in pairs(sh.weapons) do
+      if w.ready and shipTarget() then send("ship weapon fire " .. id .. " " .. shipTarget()) end
+    end
+  end
+end
+
+function sh.targetNearest()
+  local best
+  for _, c in ipairs(sh.contacts) do
+    if c.shipid and (not best or (c.dist or 999) &lt; (best.dist or 999)) then best = c end
+  end
+  if best then
+    send("ship target " .. best.shipid)
+  else
+    sh.echo("No ships on the last beacon scan. Scanning...")
+    send("ship beacon")
+  end
+end
+</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>radar</name>
+				<packageName></packageName>
+				<script>-- Nightstalker Space HUD: tactical radar
+-- Plots the last beacon scan around your ship. Objects in your zone are placed
+-- from their coordinates (exact); anything else from distance + direction.
+local sh = sym.spacehud
+
+local dirvec = {
+  n = { 0, 1 }, ne = { 0.7071, 0.7071 }, e = { 1, 0 }, se = { 0.7071, -0.7071 },
+  s = { 0, -1 }, sw = { -0.7071, -0.7071 }, w = { -1, 0 }, nw = { -0.7071, 0.7071 },
+}
+
+function sh.buildRadar()
+  local p = sh.newPanel("radar", "TACTICAL RADAR")
+  local R = { pool = {}, stars = {} }
+  sh.radar = R
+  R.sq = Geyser.Container:new({ name = "nsHUD.radar.sq", x = 0, y = 0, width = 10, height = 10 }, p.body)
+  -- a few fixed stars for looks
+  math.randomseed(4242)
+  for i = 1, 36 do
+    local s = Geyser.Label:new({ name = "nsHUD.radar.star" .. i, x = (math.random() * 98) .. "%", y = (math.random() * 98) .. "%", width = 2, height = 2 }, p.body)
+    s:setStyleSheet(string.format("background-color: rgba(255,255,255,%d%%);", 20 + math.random(50)))
+    R.stars[i] = s
+  end
+  R.rings = {}
+  for i = 1, 3 do
+    R.rings[i] = Geyser.Label:new({ name = "nsHUD.radar.ring" .. i, x = 0, y = 0, width = 10, height = 10 }, R.sq)
+  end
+  R.hline = Geyser.Label:new({ name = "nsHUD.radar.h", x = 0, y = "50%", width = "100%", height = 1 }, R.sq)
+  R.vline = Geyser.Label:new({ name = "nsHUD.radar.v", x = "50%", y = 0, width = 1, height = "100%" }, R.sq)
+  R.compass = {}
+  for _, d in ipairs({ "N", "E", "S", "W" }) do
+    R.compass[d] = sh.newLabel(R.sq, "nsHUD.radar." .. d, 0, 0, 20, 20)
+  end
+  for i = 1, 40 do
+    local l = sh.newLabel(R.sq, "nsHUD.radar.c" .. i, 0, 0, 10, 10)
+    l:hide()
+    R.pool[i] = l
+  end
+  R.ship = sh.newLabel(R.sq, "nsHUD.radar.ship", 0, 0, 10, 10)
+  -- header: click to show your Beacon window on top of the radar
+  p.head:setClickCallback(function() sh.toggleList() end)
+end
+
+-- size the square plotting area to the panel (called after any resize)
+function sh.relayoutRadar()
+  local R, p = sh.radar, sh.panels.radar
+  if not (R and p) then return end
+  local w, h = p.body:get_width(), p.body:get_height()
+  local s = math.floor(math.min(w, h))
+  if s &lt; 20 then return end
+  R.s = s
+  R.sq:move(math.floor((w - s) / 2), math.floor((h - s) / 2))
+  R.sq:resize(s, s)
+  local t = sh.theme()
+  for i, f in ipairs({ 0.94, 0.63, 0.32 }) do
+    local d = math.floor(s * f)
+    R.rings[i]:move(math.floor((s - d) / 2), math.floor((s - d) / 2))
+    R.rings[i]:resize(d, d)
+    R.rings[i]:setStyleSheet(string.format("background-color: %s; border: 1px solid %s; border-radius: %dpx;",
+      i == 1 and sh.rgba(sh.C.cyan, 0.03) or "rgba(0,0,0,0)", sh.rgba(sh.C.cyan, 0.3), math.floor(d / 2)))
+  end
+  R.hline:setStyleSheet("background-color:" .. sh.rgba(sh.C.cyan, 0.18) .. ";")
+  R.vline:setStyleSheet("background-color:" .. sh.rgba(sh.C.cyan, 0.18) .. ";")
+  local fs = sh.fs(0.8)
+  local box = fs * 2
+  local pos = { N = { s / 2, box / 2 }, S = { s / 2, s - box / 2 }, E = { s - box / 2, s / 2 }, W = { box / 2, s / 2 } }
+  for d, l in pairs(R.compass) do
+    l:resize(box, box)
+    l:move(math.floor(pos[d][1] - box / 2), math.floor(pos[d][2] - box / 2))
+    l:echo("&lt;center&gt;" .. sh.span(d, sh.C.cyan, 0.8, true) .. "&lt;/center&gt;")
+  end
+  sh.plot()
+end
+
+-- which way y grows: worked out from the first beacon line due north/south
+local function north(dy)
+  return dy * (sh.ynorth or -1)
+end
+
+-- east/north offset of a contact from your ship, in space units
+function sh.offset(c)
+  local pos = sh.pos
+  if c.x and pos and c.zone and c.zone:lower() == pos.zone:lower() then
+    return c.x - pos.x, north(c.y - pos.y), true
+  end
+  local v = dirvec[c.dir or ""]
+  if v and c.dist then return v[1] * c.dist, v[2] * c.dist, false end
+  return nil
+end
+
+local function classify(c)
+  local d = (c.desc or ""):lower()
+  if c.shipid then
+    local tgt = tostring(target or "")
+    if tgt ~= "" and tgt == c.shipid then return "&amp;#10005;", sh.C.red end
+    return "&amp;#9650;", sh.C.cyan
+  end
+  if d:find("drone") or d:find("pirate") or d:find("rogue") or d:find("hostile") then return "&amp;#10005;", sh.C.red end
+  if d:find("mineable") or d:find("harvestable") or d:find("gas cloud") then return "&amp;#9670;", sh.C.gold end
+  if d:find("station") or d:find("spaceport") or c.station then return "&amp;#9632;", sh.C.green end
+  if d:find("planet") or d:find("satellite") or d:find("sun") or d:find("moon") then return "&amp;#9679;", sh.C.white end
+  if d:find("voidgate") then return "&amp;#9678;", sh.C.orange end
+  if d:find("structure") or d:find("autofactory") or d:find("refinery") or d:find("checkpoint") then return "&amp;#9635;", sh.C.orange end
+  if d:find("asteroid") then return "&amp;#9671;", "#e0e0e0" end
+  return "&amp;#8226;", sh.C.cyan
+end
+
+local function shortName(c)
+  local n = c.desc or c.name or "?"
+  n = n:match(" called (.+)$") or n          -- "a station called Omni Station" -&gt; "Omni Station"
+  n = n:match("^(.-) %- ") or n              -- "checkpoint #77 - a checkpoint structure" -&gt; "checkpoint #77"
+  n = n:gsub("^an? ", ""):gsub("^[Tt]he ", ""):gsub("^Asteroid ", "")
+  n = n:gsub("%s*%(#%d+%)", ""):gsub("%s*%(ship #%d+%)", ""):gsub("^mineable ", "")
+  if #n &gt; 16 then n = n:sub(1, 15) .. "&amp;#8230;" end
+  return n
+end
+
+-- everything the radar shows: beacon contacts, known stations in this zone, autopilot destination
+function sh.radarItems()
+  local items = {}
+  local seen = {}
+  for _, c in ipairs(sh.contacts) do
+    items[#items + 1] = c
+    if c.x then seen[c.x .. "," .. c.y] = true end
+  end
+  if sh.pos then
+    for _, st in ipairs(sh.stations) do
+      if st.zone:lower() == sh.pos.zone:lower() and not seen[st.x .. "," .. st.y] then
+        items[#items + 1] = { desc = st.name, zone = st.zone, x = st.x, y = st.y, station = true }
+      end
+    end
+  end
+  if sh.dest then
+    items[#items + 1] = { desc = "autopilot", zone = sh.dest.zone, x = sh.dest.x, y = sh.dest.y, dest = true }
+  end
+  return items
+end
+
+function sh.radarRange(items)
+  local r = tonumber(sh.config.range)
+  if r then return r end
+  local far = 0
+  for _, c in ipairs(items) do
+    local ex, ny = sh.offset(c)
+    if ex and not c.dest and not c.station then far = math.max(far, math.sqrt(ex * ex + ny * ny)) end
+  end
+  if far == 0 then return 50 end
+  return math.max(10, math.min(150, math.ceil(far * 1.1 / 5) * 5))
+end
+
+function sh.plot()
+  local R, p = sh.radar, sh.panels.radar
+  if not (R and R.s and p) then return end
+  local s, t = R.s, sh.theme()
+  local rad = s * 0.45
+  local items = sh.radarItems()
+  local range = sh.radarRange(items)
+  local fs = sh.fs(0.7)
+  local w, h = math.floor(s * 0.34), fs * 3
+  local used = 0
+
+  for _, c in ipairs(items) do
+    local ex, ny, exact = sh.offset(c)
+    if ex and used &lt; #R.pool then
+      used = used + 1
+      local l = R.pool[used]
+      local d = math.sqrt(ex * ex + ny * ny)
+      local px, py = ex * rad / range, -ny * rad / range
+      local edge = d &gt; range
+      if edge then px, py = px * range / d, py * range / d end
+      local glyph, col = classify(c)
+      if c.dest then glyph, col = "&amp;#10010;", "#ff66ff" end
+      if edge then col = sh.rgba(col, 0.45) end
+      local name = c.dest and string.format("dest %d,%d", c.x, c.y) or shortName(c)
+      if c.fresh and c.fresh &gt; sh.now() then name = "NEW " .. name end
+      l:resize(w, h)
+      l:move(math.floor(s / 2 + px - w / 2), math.floor(s / 2 + py - fs * 0.9))
+      l:echo("&lt;center&gt;" .. sh.span(glyph, col, 1.15, true) .. "&lt;br&gt;" .. sh.span(name, edge and t.dim or col, 0.62) .. "&lt;/center&gt;")
+      local tip = string.format("%s\n%s %s%s", c.desc or "", c.dist and (c.dist .. "su") or "", c.dir or "",
+        exact and "" or "  (approximate)")
+      if l.setToolTip then pcall(l.setToolTip, l, tip) end
+      l:setClickCallback(function() sh.clickContact(c) end)
+      l:show()
+    end
+  end
+  for i = used + 1, #R.pool do R.pool[i]:hide() end
+
+  -- your ship in the middle, pointing where GMCP says
+  local hd = sh.heading()
+  local sz = fs * 3
+  R.ship:resize(sz, sz)
+  R.ship:move(math.floor(s / 2 - sz / 2), math.floor(s / 2 - sz / 2))
+  R.ship:echo("&lt;center&gt;" .. sh.span(hd and sh.arrows[hd] or "&amp;#9679;", sh.C.green, 2.1, true) .. "&lt;/center&gt;")
+
+  local right = "range " .. range .. (tonumber(sh.config.range) and "" or " auto")
+  if sh.alert and sh.alert.until_ &gt; sh.now() then
+    p.right, p.rightcolour = "NEW: " .. sh.alert.text, sh.C.red
+  else
+    p.right, p.rightcolour = right .. (sh.listOn and "  |  list" or ""), nil
+  end
+  sh.paintHead(p)
+end
+
+-- ships get targeted; asteroids go on the command line for tethering;
+-- anything with coordinates goes on the command line as a travel order
+function sh.clickContact(c)
+  if c.shipid then
+    send("ship target " .. c.shipid)
+  elseif c.id and (c.desc or ""):lower():find("mineable") then
+    clearCmdLine()
+    printCmdLine("ship tether " .. c.id)
+  elseif c.x then
+    clearCmdLine()
+    printCmdLine(string.format("ship travel to %s %d %d", c.zone, c.x, c.y))
+  end
+end
+
+-- show your existing Beacon window over the radar (or hide it again)
+function sh.toggleList()
+  sh.listOn = not sh.listOn
+  sh.placeList()
+  sh.plot()
+  if sh.tab == "UTILITY" then sh.paintActions() end
+end
+
+function sh.placeList()
+  local adj = sym.ui and sym.ui.adj and sym.ui.adj.right
+  if not (adj and sh.active) then return end
+  if sh.listOn then
+    local body = sh.panels.radar.body
+    adj:move(body:get_x(), body:get_y())
+    adj:resize(body:get_width(), body:get_height())
+    adj:show()
+  else
+    adj:hide()
+  end
+end
+</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>mode switching</name>
+				<packageName></packageName>
+				<script>-- Nightstalker Space HUD: switching between the ground and space layouts
+local sh = sym.spacehud
+
+sh.keep = { topright = "chat", crew = "crew" }   -- ground windows that stay up in space, and where
+
+function sh.build()
+  if sh.built then return end
+  sh.buildStrip()
+  sh.buildRadar()
+  sh.buildTarget()
+  sh.buildHelm()
+  sh.buildActions()
+  sh.built = true
+end
+
+local function borderList(c)
+  local list = {}
+  if type(c.connectedToBorder) == "table" then
+    for side, on in pairs(c.connectedToBorder) do
+      if on then list[#list + 1] = side end
+    end
+  end
+  return list
+end
+
+-- remember every ground window: where it is, whether it's open, which window edge it holds
+function sh.saveGround()
+  local state = { windows = {} }
+  local ok, borders = pcall(getBorderSizes)
+  if ok and type(borders) == "table" then state.borders = borders end
+  for key, c in pairs(sym.ui.adj) do
+    state.windows[key] = {
+      -- the window's own size settings (e.g. "25%") so it keeps scaling with Mudlet's window,
+      -- plus the pixel numbers as a fallback
+      cx = c.x, cy = c.y, cw = c.width, ch = c.height,
+      x = c:get_x(), y = c:get_y(), w = c:get_width(), h = c:get_height(),
+      hidden = (c.hidden or c.auto_hidden) and true or false,
+      borders = borderList(c),
+    }
+  end
+  sh.ground_state = state
+  sh.saveGroundFile(state)
+end
+
+function sh.applyBorders()
+  if not sh.active then return end
+  local w, h = getMainWindowSize()
+  local m = sh.layout.main
+  setBorderTop(math.floor(h * m[2] / 100))
+  setBorderLeft(math.floor(w * m[1] / 100))
+  setBorderRight(math.floor(w * (100 - m[1] - m[3]) / 100))
+  setBorderBottom(math.floor(h * (100 - m[2] - m[4]) / 100))
+end
+
+local function place(c, key)
+  local r = sh.layout[key]
+  c:show()
+  c:move(sh.pct(r[1]), sh.pct(r[2]))
+  c:resize(sh.pct(r[3]), sh.pct(r[4]))
+end
+
+function sh.enter(why)
+  if sh.active then return end
+  if not (sym.ui and sym.ui.adj and sym.ui.adj.topright) then
+    return sh.echo("The Nightstalker UI isn't loaded yet; try again in a moment (nsui space).")
+  end
+  sh.build()
+  sh.saveGround()
+  for key, c in pairs(sym.ui.adj) do
+    -- let go of the window edges so these windows stop pushing the main window around
+    if #borderList(c) &gt; 0 and c.disconnect then pcall(c.disconnect, c) end
+    if sh.keep[key] then place(c, sh.keep[key]) else c:hide() end
+  end
+  sh.active = true
+  for _, p in pairs(sh.panels) do p.box:show() end
+  sh.applyBorders()
+  sh.renderAll()
+  tempTimer(0.2, function() sh.applyBorders(); sh.relayoutRadar() end)
+  if why ~= "quiet" then sh.echo("Space HUD on" .. (why and (" (" .. why .. ")") or "") .. ". Type &lt;cyan&gt;nsui ground&lt;white&gt; to go back.") end
+  raiseEvent("nsHUD.mode", "space")
+end
+
+function sh.restoreGround(state)
+  state = state or sh.ground_state or sh.loadGroundFile()
+  if not (state and sym.ui and sym.ui.adj) then return end
+  if type(state.borders) == "table" then
+    local b = state.borders
+    if b.top then setBorderTop(b.top) end
+    if b.right then setBorderRight(b.right) end
+    if b.bottom then setBorderBottom(b.bottom) end
+    if b.left then setBorderLeft(b.left) end
+  end
+  for key, info in pairs(state.windows or {}) do
+    local c = sym.ui.adj[key]
+    if c then
+      c:move(info.cx or info.x, info.cy or info.y)
+      c:resize(info.cw or info.w, info.ch or info.h)
+      if info.hidden then c:hide() else c:show() end
+      for _, side in ipairs(info.borders or {}) do pcall(c.connectToBorder, c, side) end
+    end
+  end
+end
+
+function sh.leave(why)
+  if not sh.active then return end
+  sh.active = false
+  for _, p in pairs(sh.panels) do p.box:hide() end
+  sh.restoreGround()
+  sh.ground_state = nil
+  sh.clearGroundFile()
+  if why ~= "quiet" and why ~= "exit" then
+    sh.echo("Ground layout back" .. (why and (" (" .. why .. ")") or "") .. ".")
+  end
+  raiseEvent("nsHUD.mode", "ground")
+end
+
+-- manual switches (alias / buttons): these also stop the automatic switch
+-- flipping you back until the next launch
+function sh.space()
+  sh.suppress = false
+  sh.enter("manual")
+end
+
+function sh.ground()
+  sh.suppress = true
+  sh.leave("manual")
+end
+
+function sh.toggle()
+  if sh.active then sh.ground() else sh.space() end
+end
+
+-- ---------------------------------------------------------------- painting
+function sh.renderAll()
+  if not sh.active then return end
+  for _, p in pairs(sh.panels) do sh.stylePanel(p) end
+  sh.paintStrip()
+  sh.paintHelm()
+  sh.paintActions()
+  sh.paintTarget()
+  sh.relayoutRadar()
+  sh.placeList()
+end
+
+-- light repaint for vitals ticks
+function sh.refresh()
+  if not sh.active then return end
+  sh.paintStrip()
+  sh.paintHelm()
+  sh.paintTarget()
+  sh.plot()
+end
+
+-- repaint a little later (once), e.g. when a flash should end
+function sh.later(secs, fn)
+  tempTimer(secs, function() if sh.active then (fn or sh.refresh)() end end)
+end
+
+-- ---------------------------------------------------------------- events
+function sh.onVitals()
+  if sh.active then sh.refresh() end
+end
+
+function sh.onResize()
+  if not sh.active then return end
+  if sh.resizeTimer then killTimer(sh.resizeTimer) end
+  sh.resizeTimer = tempTimer(0.15, function()
+    sh.resizeTimer = nil
+    sh.applyBorders()
+    sh.renderAll()
+  end)
+end
+
+-- watch what is sent, so keybinds and aliases count as well as buttons
+function sh.onSend(_, cmd)
+  cmd = (cmd or ""):lower()
+  local trick = cmd:match("^ship perform (%S+)")
+  if trick then sh.lastTrick = sh.trickKey(trick) end
+  if cmd:match("^ship target none") then sh.clearTarget() end
+  local wid = cmd:match("^ship weapon fire (%d+)")
+  if wid and sh.weapons[wid] then
+    sh.weapons[wid].ready = false
+    if sh.active then sh.paintTarget() end
+  end
+end
+
+-- before Mudlet closes, put the ground layout back so it's what gets saved
+function sh.onExit()
+  if sh.active then sh.leave("exit") end
+end
+
+-- after the UI loads: if Mudlet was closed mid-flight, the ground layout
+-- was left on disk; put it back
+function sh.onUILoaded()
+  local state = sh.loadGroundFile()
+  if state and not sh.active then
+    tempTimer(1, function()
+      sh.restoreGround(state)
+      sh.clearGroundFile()
+    end)
+  end
+end
+
+sym.registerevent("spacehud vitals", "gmcp.Char.Vitals", "sym.spacehud.onVitals")
+sym.registerevent("spacehud resize", "sysWindowResizeEvent", "sym.spacehud.onResize")
+sym.registerevent("spacehud send", "sysDataSendRequest", "sym.spacehud.onSend")
+sym.registerevent("spacehud exit", "sysExitEvent", "sym.spacehud.onExit")
+sym.registerevent("spacehud uiloaded", "sym.ui.loaded", "sym.spacehud.onUILoaded")
+</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>game lines</name>
+				<packageName></packageName>
+				<script>-- Nightstalker Space HUD: what the triggers call when game lines arrive
+local sh = sym.spacehud
+
+-- ---------------------------------------------------------------- launch / dock
+function sh.onLaunch()
+  sh.suppress = false
+  sh.dest = nil
+  if sh.config.auto then sh.enter("launched") end
+end
+
+function sh.onDock()
+  sh.suppress = true
+  sh.dest, sh.target, sh.combat = nil, nil, false
+  if sh.config.auto then sh.leave("docked") end
+end
+
+function sh.onDestroyed()
+  sh.suppress = true
+  sh.dest, sh.target, sh.combat = nil, nil, false
+  if sh.config.auto then sh.leave("ship lost") end
+end
+
+-- ---------------------------------------------------------------- prompt / position
+-- [ Speed: 0 (15%) | Hull: 100% | Shield: 100% | Cap: 100% | Glisal (96, 110) ]
+function sh.onPrompt(speed, maxpct, hull, shield, cap, zone, x, y)
+  sh.speed, sh.maxpct, sh.cappct = tonumber(speed), tonumber(maxpct), tonumber(cap)
+  sh.setPosition(zone, x, y)
+  if sh.capneed and sh.cappct and sh.cappct &gt;= sh.capneed then sh.capneed = nil end
+  if sh.dest and sh.pos and sh.pos.zone == sh.dest.zone and math.abs(sh.pos.x - sh.dest.x) &lt;= 1
+    and math.abs(sh.pos.y - sh.dest.y) &lt;= 1 then
+    sh.dest = nil
+  end
+  -- logged in (or reloaded) while flying: bring the HUD up once
+  if not sh.active and sh.config.auto and not sh.suppress then
+    sh.enter("in space")
+  elseif sh.active then
+    sh.refresh()
+  end
+end
+
+function sh.setPosition(zone, x, y)
+  x, y = tonumber(x), tonumber(y)
+  if not (zone and x and y) then return end
+  sh.pos = { zone = sh.trim(zone), x = x, y = y }
+end
+
+-- "Location: Glisal (96, 110)" above the space map
+function sh.onLocation(text)
+  local zone, x, y = (text or ""):match("^Location:%s*(.-)%s*%((%d+),%s*(%d+)%)")
+  if zone then
+    sh.setPosition(zone, x, y)
+    if sh.active then sh.plot() end
+  end
+end
+
+-- ---------------------------------------------------------------- beacon
+-- called from your "capture beacon" trigger group
+function sh.beaconStart()
+  sh.newcontacts = {}
+  if sh.active and not sh.listOn then
+    -- your beacon trigger opens the Beacon window; keep it out of the way unless asked
+    tempTimer(0, function() if sym.ui.adj.right and not sh.listOn then sym.ui.adj.right:hide() end end)
+  end
+end
+
+function sh.beaconRow(dist, dir, zone, x, y, desc, shipid)
+  sh.newcontacts = sh.newcontacts or {}
+  local c = {
+    dist = tonumber(dist), dir = (dir or ""):lower(), zone = sh.trim(zone),
+    x = tonumber(x), y = tonumber(y), desc = sh.trim(desc), shipid = shipid,
+  }
+  c.id = c.desc:match("%(#(%d+)%)")
+  table.insert(sh.newcontacts, c)
+  -- work out which way y grows from anything due north or south of us
+  -- (e.g. you at 123,123 and Omni Station at 125,125 listed as "se": y grows southward)
+  local ns = c.dir:match("^[ns]")
+  if sh.pos and ns and c.zone:lower() == sh.pos.zone:lower() and math.abs(c.y - sh.pos.y) &gt;= 2 then
+    local ynorth = ((c.y &gt; sh.pos.y) == (ns == "n")) and 1 or -1
+    if sh.ynorth ~= ynorth then
+      sh.ynorth = ynorth
+      sh.save()
+    end
+  end
+end
+
+function sh.beaconEnd()
+  if sh.newcontacts then
+    sh.contacts = sh.newcontacts
+    sh.newcontacts = nil
+  end
+  if sh.target then
+    for _, c in ipairs(sh.contacts) do
+      if c.desc:lower():find(sh.target.name:lower(), 1, true) then sh.target.contact = c end
+    end
+  end
+  if sh.active then
+    sh.plot()
+    if sh.listOn then sh.placeList() else tempTimer(0, function()
+      if sym.ui.adj.right and not sh.listOn and sh.active then sym.ui.adj.right:hide() end
+    end) end
+  end
+end
+
+-- "Veering onto your radar is the presence of ..."
+function sh.onNewContact(text)
+  text = sh.trim((text or ""):gsub("[%.,].*$", ""))
+  sh.alert = { text = text, until_ = sh.now() + 8 }
+  if sh.active then
+    sh.plot()
+    sh.later(8.1, sh.plot)
+  end
+end
+
+-- ---------------------------------------------------------------- tricks
+local trickLines = {
+  { "temporarily overloads", "skip" },
+  { "activates a fly%-by maneuver", "flyby" },
+  { "activates a reverse jump", "reversethrust" },
+  { "overloads to its maximum", "overload" },
+  { "avoiding collisions with ease", "reflexes" },
+  { "instantly turns by 180 degrees", "180" },
+}
+
+function sh.onTrickLine(text)
+  for _, tl in ipairs(trickLines) do
+    if text:find(tl[1]) then
+      sh.tricks[tl[2]] = { cool = true }
+      break
+    end
+  end
+  if sh.active then sh.paintActions() end
+end
+
+function sh.onTrickReady(name)
+  local key = sh.trickKey(name)
+  sh.tricks[key] = nil
+  if sh.active then sh.paintActions() end
+end
+
+function sh.onCapRefused(need)
+  need = tonumber(need)
+  sh.capneed = need
+  local key = sh.lastTrick
+  if key then
+    local tr = sh.tricks[key] or {}
+    tr.flash, tr.need = sh.now() + 2, need
+    sh.tricks[key] = tr
+  end
+  if sh.active then
+    sh.paintActions()
+    sh.paintStrip()
+    sh.later(2.1, sh.paintActions)
+  end
+end
+
+function sh.onCapLevel(pct)
+  sh.cappct = tonumber(pct)
+  if sh.capneed and sh.cappct &gt;= sh.capneed then sh.capneed = nil end
+  if sh.active then sh.paintStrip() end
+end
+
+function sh.onCapFull()
+  sh.cappct, sh.capneed = 100, nil
+  if sh.active then sh.paintStrip() end
+end
+
+-- ---------------------------------------------------------------- targeting
+function sh.setTarget(name, state, range)
+  name = sh.trim(name)
+  if sh.target and sh.target.name:lower() == name:lower() then
+    sh.target.state = state
+    sh.target.range = range or sh.target.range
+  else
+    sh.target = { name = name, state = state, range = range }
+    sh.damage = 0
+  end
+  if sh.active then
+    sh.paintTarget()
+    sh.paintStrip()
+  end
+end
+
+function sh.clearTarget()
+  sh.target = nil
+  if sh.active then
+    sh.paintTarget()
+    sh.paintStrip()
+    sh.plot()
+  end
+end
+
+function sh.onExplode(name)
+  if sh.target and name:lower():find(sh.target.name:lower(), 1, true) then sh.clearTarget() end
+end
+
+function sh.onCombat(on)
+  sh.combat = on
+  if sh.active then sh.paintStrip() end
+end
+
+function sh.onDamage(kind, amount)
+  sh.damage = (sh.damage or 0) + (tonumber(amount) or 0)
+  sh.hitflash = sh.now() + 0.6
+  if sh.active then
+    sh.paintStrip()
+    if sh.target then sh.paintTarget() end
+    sh.later(0.7, sh.paintStrip)
+  end
+end
+
+-- ---------------------------------------------------------------- weapons
+function sh.onWeaponReady(name, id)
+  local w = sh.weapons[id] or {}
+  w.name, w.ready = sh.trim(name) .. " #" .. id, true
+  sh.weapons[id] = w
+  if sh.active then sh.paintTarget() end
+end
+
+function sh.onWeaponAmmo(name, id, ammo)
+  local w = sh.weapons[id] or { ready = true }
+  w.name, w.ammo = sh.trim(name) .. " #" .. id, tonumber(ammo)
+  sh.weapons[id] = w
+  if sh.active then sh.paintTarget() end
+end
+
+-- ---------------------------------------------------------------- travel &amp; heading
+function sh.onAutopilot(zone, x, y)
+  sh.dest = { zone = sh.trim(zone), x = tonumber(x), y = tonumber(y) }
+  if sh.active then sh.plot() end
+end
+
+function sh.onRotation(word)
+  local d = sh.dirwords[(word or ""):lower()]
+  if d then
+    sh.turning = { dir = sh.dirindex[d], until_ = sh.now() + 2 }
+    if sh.active then
+      sh.paintHelm()
+      sh.paintStrip()
+      sh.plot()
+    end
+  end
+end
+
+function sh.onShieldSides(f, r, l, rt)
+  sh.sides = { front = tonumber(f), rear = tonumber(r), left = tonumber(l), right = tonumber(rt) }
+  if sh.active then
+    sh.paintTarget()
+    if sh.tab == "COMBAT" then sh.paintActions() end
+  end
+end
+
+-- ---------------------------------------------------------------- station list (STATIONS)
+function sh.stationsStart()
+  sh.newstations = {}
+end
+
+function sh.stationRow(go, name, zone, x, y)
+  if not sh.newstations then return end
+  table.insert(sh.newstations, {
+    go = sh.trim(go) == "GO", name = sh.trim(name), zone = sh.trim(zone), x = tonumber(x), y = tonumber(y),
+  })
+end
+
+function sh.stationsEnd()
+  if sh.newstations and #sh.newstations &gt; 0 then
+    sh.stations = sh.newstations
+    sh.save()
+    if sh.active then
+      sh.paintActions()
+      sh.plot()
+    end
+  end
+  sh.newstations = nil
+end
+
+-- ---------------------------------------------------------------- alias
+function sh.command(sub, arg)
+  sub = (sub or ""):lower()
+  if sub == "space" or sub == "on" then
+    sh.space()
+  elseif sub == "ground" or sub == "off" then
+    sh.ground()
+  elseif sub == "toggle" then
+    sh.toggle()
+  elseif sub == "auto" then
+    if arg == "on" then sh.config.auto = true elseif arg == "off" then sh.config.auto = false
+    else sh.config.auto = not sh.config.auto end
+    sh.save()
+    sh.echo("Automatic switching on launch/dock: " .. (sh.config.auto and "&lt;green&gt;on" or "&lt;red&gt;off"))
+  elseif sub == "range" then
+    local n = tonumber(arg)
+    sh.config.range = n and math.max(5, n) or "auto"
+    sh.save()
+    sh.echo("Radar range: " .. tostring(sh.config.range))
+    if sh.active then sh.plot() end
+  elseif sub == "font" then
+    local n = tonumber(arg)
+    if arg == "+" then n = (sh.config.fontscale or 1) + 0.1 elseif arg == "-" then n = (sh.config.fontscale or 1) - 0.1 end
+    if n then sh.config.fontscale = math.max(0.5, math.min(2, n)) end
+    sh.save()
+    sh.echo(string.format("Text size: %.1fx", sh.config.fontscale))
+    sh.renderAll()
+  elseif sub == "turn" then
+    if arg and arg:find("%%s") then sh.config.turncmd = arg; sh.save() end
+    sh.echo("Heading buttons send: &lt;cyan&gt;" .. sh.config.turncmd)
+    if sh.active then sh.paintHelm() end
+  elseif sub == "list" then
+    sh.toggleList()
+  elseif sub == "tab" and arg then
+    for _, name in ipairs(sh.tabs) do
+      if name:lower():find(arg:lower(), 1, true) == 1 then sh.setTab(name) end
+    end
+  elseif sub == "reset" then
+    sh.tricks, sh.capneed, sh.target, sh.weapons, sh.contacts, sh.dest = {}, nil, nil, {}, {}, nil
+    sh.echo("Cooldowns, target, weapons and contacts cleared.")
+    sh.renderAll()
+  else
+    sh.echo("Space HUD commands:")
+    cecho("  &lt;cyan&gt;nsui space&lt;white&gt; / &lt;cyan&gt;nsui ground&lt;white&gt;   switch layouts by hand\n")
+    cecho("  &lt;cyan&gt;nsui auto [on|off]&lt;white&gt;         switch by itself on launch/dock (now: " .. (sh.config.auto and "on" or "off") .. ")\n")
+    cecho("  &lt;cyan&gt;nsui range &lt;n&gt;|auto&lt;white&gt;        radar range (now: " .. tostring(sh.config.range) .. ")\n")
+    cecho("  &lt;cyan&gt;nsui font &lt;n&gt;|+|-&lt;white&gt;          text size multiplier (now: " .. string.format("%.1f", sh.config.fontscale) .. ")\n")
+    cecho("  &lt;cyan&gt;nsui turn &lt;command with %s&gt;&lt;white&gt; what the heading buttons send (now: " .. sh.config.turncmd .. ")\n")
+    cecho("  &lt;cyan&gt;nsui list&lt;white&gt;                  show the Beacon list over the radar\n")
+    cecho("  &lt;cyan&gt;nsui tab flight|mining|combat|utility|travel&lt;white&gt;\n")
+    cecho("  &lt;cyan&gt;nsui reset&lt;white&gt;                 clear cooldowns, target and contacts\n")
+  end
+end
+</script>
+				<eventHandlerList />
+			</Script>
+		</ScriptGroup>
 	</ScriptPackage>
 	<KeyPackage />
 	<HelpPackage>
