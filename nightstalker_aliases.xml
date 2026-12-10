@@ -1576,7 +1576,7 @@ else
       sym.hunter.send('nano eyestrike')
   elseif not sym.hunter.flags.embraced and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 78 and not sym.hunter.flags.channeling then
     sym.hunter.send('void embrace')
-  elseif sym.pvp.flags.freezestacks &gt; (sym.pvp.flags.stacksNeeded + 1) then
+  elseif sym.freeze.readyToShatter() then
     sym.hunter.send('void shatter '..target)
   elseif canmend then
     checkSystems()

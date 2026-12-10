@@ -5465,7 +5465,8 @@ end</script>
 			</Trigger>
 			<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="yes" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 				<name>critical hits</name>
-				<script>deleteLine()
+				<script>if sym.freeze and sym.freeze.onCrit then sym.freeze.onCrit(matches[2]) end
+deleteLine()
 local hit = matches[2]
 local crit = " " .. matches[2] .. " HIT "
 local class = gmcp.Char.Status.class
@@ -7136,6 +7137,7 @@ if not victim or victim == "" then
   if caster ~= "You" then return end
   victim = sym.freeze.current
 end
+if caster == "You" then sym.freeze.onOwnFreeze(victim) end
 tempTimer(.2, function()
   local extra = 0
   if caster == "You" then
@@ -7189,8 +7191,8 @@ end</script>
 					</Trigger>
 					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="yes" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 						<name>lost stack</name>
-						<script>-- each cure of Frozen takes one stack off whoever cured it
-sym.freeze.add(matches[2], -1)</script>
+						<script>-- each cure of Frozen takes one stack off whoever cured it (and re-syncs the wear-off clock)
+sym.freeze.onCure(matches[2])</script>
 						<triggerType>0</triggerType>
 						<conditonLineDelta>0</conditonLineDelta>
 						<mStayOpen>0</mStayOpen>
@@ -8846,7 +8848,8 @@ cechoLink("&lt;yellow&gt;(Path Track)",[[send("path track ]]..multimatches[2][3]
 				</Trigger>
 				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 					<name>damage dealt track</name>
-					<script>deleteLine()
+					<script>if sym.freeze and sym.freeze.onDamage then sym.freeze.onDamage(matches[2], matches[3]) end
+deleteLine()
 sym.hunter.flags.lastdamage = matches[3]..' '..matches[4]
 cecho("\n&lt;orange&gt;Damage Dealt&lt;white&gt;: &lt;gold&gt;&lt;b&gt;"..matches[2].. "&lt;/b&gt;&lt;khaki&gt; " ..matches[3].."&lt;white&gt; - &lt;medium_sea_green&gt;"..matches[4])
 if matches[3] == "electric" then
