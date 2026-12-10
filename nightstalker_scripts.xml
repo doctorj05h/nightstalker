@@ -3024,54 +3024,71 @@ end</script>
 				<packageName />
 				<script>local count = 0
 
+-- One firing loop at a time. It stops when the target is gone, combat ends,
+-- or shots keep failing (see stopFiring and the "fire stop" triggers).
+sym.space.firemisses = sym.space.firemisses or 0
+
+function stopFiring(why)
+  if sym.space.firetimer then killTimer(sym.space.firetimer) end
+  sym.space.firetimer = nil
+  sym.space.lastfired = nil
+  sym.space.firemisses = 0
+  count = 0
+end
+
+local function hasTarget()
+  return type(target) == "string" and target ~= ""
+end
+
+local function fireOne(weapon_id)
+  send('ship weapon fire ' .. weapon_id .. ' ' .. target)
+  sym.space.lastfired = weapon_id
+  sym.space.firemisses = (sym.space.firemisses or 0) + 1
+  count = count + 1
+end
+
+local function again(fn)
+  if sym.space.firetimer then killTimer(sym.space.firetimer) end
+  sym.space.firetimer = tempTimer(1.1, function()
+    sym.space.firetimer = nil
+    count = 0
+    fn()
+  end)
+end
+
+-- true when it is fine to keep going; after 6 shots in a row with no
+-- "You use ..." line back, give up instead of looping forever
+local function canFire()
+  if not hasTarget() then stopFiring() return false end
+  if (sym.space.firemisses or 0) &gt;= 6 then
+    stopFiring()
+    cecho("\n&lt;orange&gt;[weapons] stopped firing: no shots are landing (target gone or out of your cone).\n")
+    return false
+  end
+  return true
+end
+
 function fireShields()
+  if not canFire() then return end
   for weapon_id, weapon in pairs(sym.space.weapon) do
     if not sym.space.targetshields then break end
     -- skip weapons that aren't ready or aren't shield weapons instead of stopping at the first one
-    if weapon.ready == "Yes" and shouldFireAtShields(weapon) then
-      if count &lt; 2 and weapon_id ~= sym.space.lastfired then
-        send('ship weapon fire ' .. weapon_id .. ' ' .. target)
-        sym.space.lastfired = weapon_id
-        count = count + 1
-      end
+    if type(weapon) == "table" and weapon.ready == "Yes" and shouldFireAtShields(weapon) then
+      if count &lt; 2 and weapon_id ~= sym.space.lastfired then fireOne(weapon_id) end
     end
   end
-
-  if count &gt; 0 then
-    tempTimer(
-      1.1,
-      function()
-        count = 0
-        fireShields()
-      end
-    )
-  end
+  if count &gt; 0 then again(fireShields) end
 end
 
 function fireHull()
+  if not canFire() then return end
   for weapon_id, weapon in pairs(sym.space.weapon) do
-  if not sym.space.targetshields then
-    if weapon.ready == "Yes" and shouldFireAtHull(weapon) then
-      if count &lt; 2 and weapon_id ~= sym.space.lastfired then
-        send('ship weapon fire ' .. weapon_id .. ' ' .. target)
-        sym.space.lastfired = weapon_id
-        count = count + 1
-      end
+    if sym.space.targetshields then break end
+    if type(weapon) == "table" and weapon.ready == "Yes" and shouldFireAtHull(weapon) then
+      if count &lt; 2 and weapon_id ~= sym.space.lastfired then fireOne(weapon_id) end
     end
-   else
-     break
   end
-  end
-
-  if count &gt; 0 then
-    tempTimer(
-      1.1,
-      function()
-        count = 0
-        fireHull()
-      end
-    )
-  end
+  if count &gt; 0 then again(fireHull) end
 end
 
 function shouldFireAtShields(weapon)
@@ -3083,10 +3100,16 @@ function shouldFireAtHull(weapon)
 end
 
 function fireWeapons()
+  if not hasTarget() then
+    cecho("\n&lt;orange&gt;[weapons] no target set.\n")
+    return
+  end
+  -- a fresh press starts a fresh loop
+  stopFiring()
   local allShieldsDown = true
 
   for _, weapon in pairs(sym.space.weapon) do
-    if weapon.ready == "Yes" then
+    if type(weapon) == "table" and weapon.ready == "Yes" then
       if not shouldFireAtShields(weapon) and sym.space.targetshields then
         allShieldsDown = false
         break
@@ -3098,7 +3121,7 @@ function fireWeapons()
     -- Above 50% capacitor: fire all shield weapons
     if not allShieldsDown then
       for weapon_id, weapon in pairs(sym.space.weapon) do
-        if weapon.ready == "Yes" and shouldFireAtShields(weapon) then
+        if type(weapon) == "table" and weapon.ready == "Yes" and shouldFireAtShields(weapon) then
           send('ship weapon fire ' .. weapon_id .. ' ' .. target)
         end
       end
@@ -6635,8 +6658,19 @@ function sh.setTarget(name, state, range)
   end
 end
 
+-- your weapon loop (stopFiring, in "weapon loadouts") stops when the target is gone
+function sh.stopFiring()
+  if type(stopFiring) == "function" then pcall(stopFiring) end
+end
+
+-- a shot went off: the weapon loop's run of failed shots starts again
+function sh.onShotLanded()
+  if sym.space then sym.space.firemisses = 0 end
+end
+
 function sh.clearTarget()
   sh.target = nil
+  sh.stopFiring()
   if sh.active then
     sh.paintTarget()
     sh.paintStrip()
@@ -6645,11 +6679,13 @@ function sh.clearTarget()
 end
 
 function sh.onExplode(name)
-  if sh.target and name:lower():find(sh.target.name:lower(), 1, true) then sh.clearTarget() end
+  if not sh.target then return sh.stopFiring() end
+  if name:lower():find(sh.target.name:lower(), 1, true) then sh.clearTarget() end
 end
 
 function sh.onCombat(on)
   sh.combat = on
+  if not on then sh.stopFiring() end
   if sh.active then sh.paintStrip() end
 end
 
