@@ -6652,16 +6652,14 @@ if caster ~= "You" then
     cecho("&lt;cyan&gt; The room can again be drained.")
   end)
 end
--- three stacks on everyone in the room but the caster; only your target is tracked
+-- three stacks on everyone in the room but the caster
 tempTimer(.2, function()
   local extra = 0
   if caster == "You" and (possibleStacks or 0) &gt; 3 and string.find(gmcp.Room.Info.area or "", 'Vihana') then
     extra = possibleStacks - 3
   end
   possibleStacks = 0
-  if sym.freeze.current and not sym.freeze.isCurrent(caster) then
-    sym.freeze.add(sym.freeze.current, 3 + extra)
-  end
+  sym.freeze.onRoomdrain(caster, 3 + extra)
 end)</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>
@@ -7205,6 +7203,28 @@ sym.freeze.add(matches[2], -1)</script>
 						<colorTriggerBgColor>#000000</colorTriggerBgColor>
 						<regexCodeList>
 							<string>^(.+) has cured some of the effects of Frozen\.$</string>
+						</regexCodeList>
+						<regexCodePropertyList>
+							<integer>1</integer>
+						</regexCodePropertyList>
+					</Trigger>
+					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+						<name>frozen fully cured</name>
+						<script>-- the whole affliction is gone (e.g. "Eilert has cured the effects of Frozen.")
+local n = sym.freeze.get(matches[2])
+if n &gt; 0 then sym.freeze.add(matches[2], -n) end</script>
+						<triggerType>0</triggerType>
+						<conditonLineDelta>0</conditonLineDelta>
+						<mStayOpen>0</mStayOpen>
+						<mCommand />
+						<packageName />
+						<mFgColor>#55ffff</mFgColor>
+						<mBgColor>#00007f</mBgColor>
+						<mSoundFile />
+						<colorTriggerFgColor>#000000</colorTriggerFgColor>
+						<colorTriggerBgColor>#000000</colorTriggerBgColor>
+						<regexCodeList>
+							<string>^(.+) has cured the effects of Frozen\.$</string>
 						</regexCodeList>
 						<regexCodePropertyList>
 							<integer>1</integer>
