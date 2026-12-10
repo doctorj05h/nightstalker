@@ -4998,12 +4998,26 @@ sh.stations = sh.stations or {
   { go = true,  name = "Valdorn Station",         zone = "Valdorn",        x = 205, y = 90 },
 }
 
+-- voidgates from VOIDGATE MAP (refreshed whenever you type it); col/row are its square on the starchart
+sh.gates = sh.gates or {
+  { name = "narchspace", col = 12, row = 1 }, { name = "diamondbelt", col = 23, row = 6 },
+  { name = "celestine", col = 8, row = 7 }, { name = "vonikinkrel", col = 16, row = 7 },
+  { name = "song", col = 20, row = 8 }, { name = "syndicate", col = 33, row = 9 },
+  { name = "aleph", col = 12, row = 11 }, { name = "scatterhome", col = 18, row = 11 },
+  { name = "fatar", col = 30, row = 12 }, { name = "laskarid", col = 42, row = 14 },
+  { name = "hreysil", col = 17, row = 17 }, { name = "selassian", col = 27, row = 17 },
+  { name = "zinari", col = 36, row = 17 }, { name = "nabian", col = 19, row = 18 },
+  { name = "neutralspace", col = 8, row = 20 }, { name = "grensuhlian", col = 48, row = 20 },
+  { name = "ibyssian", col = 56, row = 21 }, { name = "ironcorsairs", col = 14, row = 23 },
+  { name = "arcturus", col = 23, row = 24 },
+}
+
 -- ---------------------------------------------------------------- saving
 local function savefile() return getMudletHomeDir() .. "/nightstalker_spacehud.lua" end
 local function groundfile() return getMudletHomeDir() .. "/nightstalker_spacehud_ground.lua" end
 
 function sh.save()
-  local data = { config = sh.config, stations = sh.stations, ynorth = sh.ynorth, pirates = sh.pirates }
+  local data = { config = sh.config, stations = sh.stations, ynorth = sh.ynorth, pirates = sh.pirates, gates = sh.gates }
   pcall(table.save, savefile(), data)
 end
 
@@ -5014,6 +5028,7 @@ function sh.load()
     if type(data.stations) == "table" and #data.stations &gt; 0 then sh.stations = data.stations end
     sh.ynorth = data.ynorth
     if type(data.pirates) == "table" then sh.pirates = data.pirates end
+    if type(data.gates) == "table" and #data.gates &gt; 0 then sh.gates = data.gates end
   end
 end
 
@@ -5419,8 +5434,8 @@ function sh.buildActions()
   p.grid = sh.newGrid(p.body, "nsHUD.actions.b", 3, 4, 2, 2.5, 0, 10, 100, 90)
   -- TRAVEL tab: a STATIONS | PIRATES switch, the station buttons, and the pirate list
   p.sub = {}
-  for i, view in ipairs({ "STATIONS", "PIRATES" }) do
-    local l = Geyser.Label:new({ name = "nsHUD.actions.sub" .. i, x = pct((i - 1) * 50.5), y = "10%", width = "49.5%", height = "7%" }, p.body)
+  for i, view in ipairs({ "STATIONS", "GATES", "PIRATES" }) do
+    local l = Geyser.Label:new({ name = "nsHUD.actions.sub" .. i, x = pct((i - 1) * 33.8), y = "10%", width = "32.4%", height = "7%" }, p.body)
     l:setClickCallback(function() sh.travelView = view; sh.paintActions() end)
     p.sub[view] = l
   end
@@ -5580,13 +5595,52 @@ function sh.paintActions()
       sh.paintPirates()
     else
       p.pirates:hide()
-      sh.fillGrid(p.travel, sh.travelSpecs())
+      sh.fillGrid(p.travel, sh.travelView == "GATES" and sh.gateSpecs() or sh.travelSpecs())
     end
   else
     for _, b in ipairs(p.travel) do b.label:hide() end
     p.pirates:hide()
     sh.fillGrid(p.grid, sh.tabSpecs(sh.tab))
   end
+end
+
+-- ---------------------------------------------------------------- voidgates (VOIDGATE MAP)
+-- the voidgate nearest you on the last beacon scan
+function sh.nearestGate()
+  local best
+  for _, c in ipairs(sh.contacts) do
+    if (c.desc or ""):lower():find("voidgate") and (not best or (c.dist or 999) &lt; (best.dist or 999)) then best = c end
+  end
+  return best
+end
+
+function sh.gateSpecs()
+  local specs = {}
+  local near = sh.nearestGate()
+  specs[1] = {
+    title = "NEAREST GATE", color = "orange",
+    sub = near and string.format("%s %s %d,%d", near.dist or "?", near.dir or "", near.x or 0, near.y or 0) or "scan first",
+    state = function() return sh.nearestGate() and "hot" or "off" end,
+    offmsg = "No voidgate on your last beacon scan. Press BEACON (ship beacon) first.",
+    fn = function()
+      local g = sh.nearestGate()
+      if g then send(string.format("ship travel to %s %d %d", g.zone, g.x, g.y)) end
+    end,
+  }
+  local here = sh.pos and sh.pos.zone and sh.pos.zone:lower()
+  for i, g in ipairs(sh.gates or {}) do
+    if i &gt; 22 then break end
+    local route = sh.routeGate and sh.routeGate.gate == g.name:lower()
+    specs[i + 1] = {
+      title = g.name:upper(), sub = route and ("for " .. sh.routeGate.dest) or "gatewarp",
+      color = (here and g.name:lower() == here) and "green" or "orange",
+      state = route and function() return "hot" end or nil,
+      fill = "ship gatewarp " .. g.name,
+      tip = "puts 'ship gatewarp " .. g.name .. "' on the command line (works while inside a voidgate)",
+    }
+  end
+  specs[24] = { title = "REFRESH", sub = "voidgate map", color = "purple", cmd = "voidgate map" }
+  return specs
 end
 
 -- ---------------------------------------------------------------- pirate refineries
@@ -6523,6 +6577,46 @@ function sh.stationsEnd()
   sh.newstations = nil
 end
 
+-- ---------------------------------------------------------------- voidgates (VOIDGATE MAP)
+-- Each X on a map row is a gate; the &lt;names&gt; at the end of the row are those gates, left to right.
+function sh.gatesStart()
+  sh.newgates = { row = 0, list = {} }
+end
+
+function sh.gateRow(text)
+  local ng = sh.newgates
+  if not ng then return end
+  ng.row = ng.row + 1
+  local map = text:match("^([%.%a]+)")
+  if not map then return end
+  local names = {}
+  for name in text:gmatch("&lt;(%w+)&gt;") do names[#names + 1] = name end
+  local i = 0
+  for col in map:gmatch("()X") do
+    i = i + 1
+    if names[i] then table.insert(ng.list, { name = names[i], col = col, row = ng.row - 1 }) end
+  end
+end
+
+-- "The closest voidgate to Omni is the Aleph voidgate."
+function sh.onNearestGate(dest, gate)
+  sh.routeGate = { dest = sh.trim(dest), gate = sh.trim(gate):lower() }
+  if sh.active then
+    sh.tab, sh.travelView = "TRAVEL", "GATES"
+    sh.paintActions()
+  end
+end
+
+function sh.gatesEnd()
+  local ng = sh.newgates
+  sh.newgates = nil
+  if ng and #ng.list &gt; 0 then
+    sh.gates = ng.list
+    sh.save()
+    if sh.active and sh.tab == "TRAVEL" then sh.paintActions() end
+  end
+end
+
 -- ---------------------------------------------------------------- pirate refineries (STATION PIRATE REFINERIES)
 -- The list can come in two pages (Type MORE ...) with a prompt in between, so
 -- the capture runs until the closing line of dashes rather than the prompt.
@@ -6591,6 +6685,10 @@ function sh.command(sub, arg)
     sh.tab, sh.travelView = "TRAVEL", "PIRATES"
     sh.setPirateFilter(arg and arg ~= "" and arg:lower() ~= "all" and arg:lower() or nil)
     sh.echo("Pirate list" .. (sh.pirateFilter and (": " .. sh.pirateFilter) or "") .. " is in the TRAVEL tab.")
+  elseif sub == "gates" then
+    sh.tab, sh.travelView = "TRAVEL", "GATES"
+    if sh.active then sh.paintActions() end
+    sh.echo("Voidgates are in the TRAVEL tab.")
   elseif sub == "piratecmd" then
     if arg and arg:find("%%s") then sh.config.piratecmd = arg; sh.save() end
     sh.echo("Clicking a pirate refinery puts on the command line: &lt;cyan&gt;" .. sh.config.piratecmd)
@@ -6613,6 +6711,7 @@ function sh.command(sub, arg)
     cecho("  &lt;cyan&gt;nsui turn &lt;command with %s&gt;&lt;white&gt; what the heading buttons send (now: " .. sh.config.turncmd .. ")\n")
     cecho("  &lt;cyan&gt;nsui list&lt;white&gt;                  show the Beacon list over the radar\n")
     cecho("  &lt;cyan&gt;nsui tab flight|mining|combat|utility|travel&lt;white&gt;\n")
+    cecho("  &lt;cyan&gt;nsui gates&lt;white&gt;                 voidgate list (TRAVEL tab)\n")
     cecho("  &lt;cyan&gt;nsui pirates [type|all]&lt;white&gt;    pirate refinery list, optionally one type (e.g. diamene)\n")
     cecho("  &lt;cyan&gt;nsui piratecmd &lt;command with %s&gt;&lt;white&gt; what clicking a refinery puts on the command line\n")
     cecho("  &lt;cyan&gt;nsui reset&lt;white&gt;                 clear cooldowns, target and contacts\n")
