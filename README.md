@@ -12,6 +12,22 @@ Mudlet scripts for Starmourn, exported as Mudlet XML packages:
 
 To install, import each file in Mudlet via the Package Manager (or drag it into the Mudlet window).
 
+## Space HUD (in `nightstalker_scripts.xml`, `nightstalker_triggers.xml`, `nightstalker_aliases.xml`)
+
+A full-screen space layout that replaces the ground layout while you fly. Type `nsui` in game for its commands. See `mockups/mock_b_tactical.html` for the layout.
+
+- **Switching.** It comes up when the ship launches from a station, and the ground layout comes back when you dock. Your ground windows are put back exactly as they were. `nsui space` / `nsui ground` switch by hand; `nsui auto off` stops the automatic switch. If you log in mid-flight, the first space prompt brings it up.
+- **Sizing.** Every panel is a % of the Mudlet window and the text size follows the window width, so it fits any screen. `nsui font 1.2` (or `+` / `-`) makes the text bigger or smaller.
+- **Vitals strip.** Hull, shield and capacitor bars from GMCP, speed and max-speed setting, heading, zone and coordinates from the space prompt, and COMBAT / TGT badges. When a trick is refused for lack of charge, a red marker shows the charge it needs.
+- **Radar.** Plots your last `ship beacon` scan around your ship, using each object's coordinates from the beacon list and your position from the prompt. It also shows stations in your zone and your autopilot destination. Hover for details. Click a ship to target it, an asteroid to put `ship tether <id>` on the command line, anything else to put a `ship travel to` order there. Click the title bar to show your Beacon window on top instead. `nsui range 40` fixes the range (`auto` by default). The HUD never runs `ship beacon` by itself, since it costs balance.
+- **Helm.** The 8 heading buttons (`ship turn <dir>`, change with `nsui turn`), halt, and thrust 100 / 50 / 25%. The button for your current heading is lit.
+- **Actions.** Tabs for FLIGHT (the six tricks, beacon, path scan, maxspeed, dock, gatewarp), MINING, COMBAT (target, fire, autofire, countermeasures, scan, the four shield sides, repair), UTILITY (ship details screens, starchart, restart) and TRAVEL. TRAVEL has a STATIONS | GATES | PIRATES switch: STATIONS lists the stations from `stations`, nearest zone first; GATES lists the voidgates from `voidgate list`, nearest first (click one to put `ship gatewarp <gate>` on the command line), with NEAREST GATE to fly to the closest one, and `voidgate nearest <place>` lights up the gate to use; PIRATES lists the refineries and factories from `station pirate refineries` (capture it while docked, read it in space), nearest first, with how many zones away each is and the voidgate closest to it. Click a type to show only that type (or `nsui pirates diamene`), and click a location to put `ship travel to <zone>` on the command line (change it with `nsui piratecmd`). Trick buttons grey out while on cooldown and flash red when the capacitor is too low; they track tricks sent from keybinds and aliases too.
+- **Target card.** Pending, locking and locked states, damage taken, and weapon readiness and ammo. With no target it shows ship status instead: component health, backfiring warnings (with a RESTART button) and shield sides.
+- **Chat and Crew Status** stay up, in a strip under the main output.
+- Zone distances use the starchart grid from the Starmourn Starcharts sheet: numbered zones like `RS-5154` carry their square in the name, and the named zones are built in.
+- Settings and the station list are saved to `nightstalker_spacehud.lua` in your profile folder.
+- **To do:** the line for your ship being destroyed isn't known yet. Put it in the disabled `ship destroyed` trigger in the `space hud` trigger group and switch it on.
+
 ## Nightstalker Travel (`nightstalker_travel.xml`)
 
 An add-on for the Mudlet Mapper. Install the mapper first, then this package. Type `ntr` in game for help.

@@ -1,0 +1,48 @@
+<!DOCTYPE html><html><head><meta charset=utf-8><title>Space HUD C - Command Dock</title><link rel=stylesheet href=hud.css><script src=common.js></script></head>
+<body><div class=top><span>Connect</span><span>Triggers</span><span>Aliases</span><span>Scripts</span><span>Keys</span><span>Map</span><span>Settings</span><span class=sp><span class=mode>SPACE MODE</span></span></div><div class="p " style="left:0%;top:4.2%;width:72%;height:61%"><div class=h>MAIN<span class=r></span></div><div class=b>
+<div class=out>
+<div>The ship starts aiming at an asteroid, preparing to hook it up.</div>
+<div class=cy>The ore crushers work at the asteroid, grinding it down into 4 units of raw diamene.</div>
+<div class=or>[Mindsim]: Captaincy experience generated: 82.</div>
+<div class=gr>The ship can once again perform the Flyby maneuver.</div>
+<div class=go>The ship shoots a multifield tether at an asteroid, catching it and hooking it to itself.</div>
+<div class=cy>The ore crushers work at the asteroid, grinding it down into 5 units of raw diamene.</div>
+<div class=cy>Your efficient ore crushers yielded an additional 1 unit.</div>
+<div class=or>[Mindsim]: Captaincy experience generated: 102.</div>
+<div class=or>[Mindsim]: Experience generated: 31.</div>
+<div>You turn the ship to face northwest.</div>
+<div class=gr>The ship can once again perform the Skip maneuver.</div>
+<div class=cy>The ore crushers work at the asteroid, grinding it down into 4 units of raw diamene.</div>
+<div class=or>[Mindsim]: Captaincy experience generated: 82.</div>
+<div class=or>[Mindsim]: Experience generated: 25.</div>
+<div class=pr>[NS] Space HUD active — 'nsui ground' to switch back.</div>
+<div class=k>Hull 4009/4009  Shld 8500/8500  Cap 100%  Spd 0  Hdg NW</div>
+</div></div></div><div class="p" style="left:0;top:65.2%;width:72%;height:4%"><div style="position:absolute;inset:.25em .7em;display:flex;gap:1.4em;align-items:center">
+<span class=go>HULL 4009</span><span class=bl>SHLD 8500</span><span class=pr>CAP 100%</span><span class=gr>SPD 2</span><span class=cy>HDG W</span>
+<span class=k>Aleph (191,163)</span><span class=or style="margin-left:auto">CARGO 142/400</span><span class=mode>MINING</span></div></div><div class="p " style="left:0%;top:69.2%;width:72%;height:27.39999999999999%"><div class=h>COMMAND DOCK<span class=r>nsui dock hide</span></div><div class=b><div style="position:absolute;inset:.5em;display:grid;grid-template-columns:16% 9% 1fr;gap:.8em">
+<div><div class=grid style="grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)"><div class="btn c"><span style="font-size:1.5em">↖</span><small>NW</small></div><div class="btn c"><span style="font-size:1.5em">↑</span><small>N</small></div><div class="btn c"><span style="font-size:1.5em">↗</span><small>NE</small></div><div class="btn c hot"><span style="font-size:1.5em">←</span><small>W</small></div><div class="btn r">■<small>HALT</small></div><div class="btn c"><span style="font-size:1.5em">→</span><small>E</small></div><div class="btn c"><span style="font-size:1.5em">↙</span><small>SW</small></div><div class="btn c"><span style="font-size:1.5em">↓</span><small>S</small></div><div class="btn c"><span style="font-size:1.5em">↘</span><small>SE</small></div></div></div><div><div class=grid style="grid-template-columns:repeat(1,1fr);grid-auto-rows:1fr"><div class="btn g">THRUST<small>100%</small></div><div class="btn g">THRUST<small>50%</small></div><div class="btn g">THRUST<small>25%</small></div><div class="btn r">HALT<small>ship halt</small></div></div></div>
+<div style="display:grid;grid-template-rows:repeat(3,1fr);gap:.4em">
+ <div style="display:grid;grid-template-columns:8em 1fr;gap:.5em;align-items:center"><span class=pr>TRICKS</span><div class=grid style="grid-template-columns:repeat(6,1fr);grid-auto-rows:1fr"><div class="btn pu">SKIP<small>perform skip</small></div><div class="btn pu">FLYBY<small>perform flyby</small></div><div class="btn pu">REVERSE<small>reversethrust</small></div><div class="btn pu dim">REFLEXES<small>cooldown 32s</small></div><div class="btn pu">180<small>perform 180</small></div><div class="btn pu">OVERLOAD<small>dist? →cmdline</small></div></div></div>
+ <div style="display:grid;grid-template-columns:8em 1fr;gap:.5em;align-items:center"><span class=or>MINING</span><div class=grid style="grid-template-columns:repeat(6,1fr);grid-auto-rows:1fr"><div class="btn o">PROBE<small>asteroid</small></div><div class="btn o">TETHER<small>asteroid</small></div><div class="btn o">CRUSH<small>[stop]</small></div><div class="btn o">UNTETHER<small>release</small></div><div class="btn o">SCOOPS<small>deploy</small></div><div class="btn o">COMPRESS<small>gas</small></div></div></div>
+ <div style="display:grid;grid-template-columns:8em 1fr;gap:.5em;align-items:center"><span class=rd>COMBAT/UTIL</span><div class=grid style="grid-template-columns:repeat(6,1fr);grid-auto-rows:1fr"><div class="btn r">TARGET<small>nearest</small></div><div class="btn r">FIRE<small>weapon fire</small></div><div class="btn y">COUNTER<small>measures</small></div><div class="btn g">REPAIR<small>auto</small></div><div class="btn c">DOCK<small>ship dock</small></div><div class="btn pu">GROUND UI<small>nsui ground</small></div></div></div>
+</div></div></div></div><div class="p " style="left:72%;top:4.2%;width:28%;height:38%"><div class=h>RADAR<span class=r></span></div><div class=b><div class="radar stars space" style="position:absolute;inset:0"></div></div></div><div class="p " style="left:72%;top:42.2%;width:28%;height:26%"><div class=h>BEACON<span class=r></span></div><div class=b><div class=out style="font-size:var(--fs-s)">
+<div><span class=k> 1 n </span> a mineable asteroid (#8614)</div>
+<div><span class=k> 1 sw</span> a mineable asteroid (#8185)</div>
+<div><span class=k> 1 ne</span> a mineable asteroid (#8431)</div>
+<div><span class=k>34 sw</span> a mineable asteroid (#9074)</div>
+<div class=or><span class=k>48 nw</span> autofactory #22</div>
+<div><span class=k>56 n </span> the Asteroid RS-4040-Clivania</div>
+<div class=go><span class=k>62 w </span> checkpoint #77</div>
+<div class=cy><span class=k>73 nw</span> the Asteroid Lamentation</div>
+<div><span class=k>76 nw</span> a station called Omni Station</div>
+<div class=or><span class=k>77 nw</span> refinery #21</div>
+<div><span class=k>82 s </span> the Planet Cade</div>
+</div></div></div><div class="p " style="left:72%;top:68.2%;width:28%;height:28.39999999999999%"><div class=h>CHAT<span class=r></span></div><div class=b><div class=tabs><div class=on>All</div><div>Clan</div><div>Crew</div><div>Faction</div><div>Local</div></div>
+<div class=out style="padding:.3em .7em;font-size:var(--fs-s)">
+<div class=pr>(Crew) Kelasi: tethering the next one</div>
+<div class=cy>(Faction) Someone: anyone near Aleph?</div>
+<div>You say, "Turn ne."</div><div>You say, "Slow."</div><div>You say, "Turn w."</div></div></div></div><div class=cmd><b>sht</b><span class=k>Mudlet command line</span><span style="margin-left:auto" class=k>N:0.138 S:0.003</span></div><script>
+document.querySelectorAll('.stars').forEach(e=>stars(e,140));
+document.querySelectorAll('.radar').forEach(e=>{radar(e);
+ [[50,35,'◆','#f39a3c','ast'],[60,55,'◆','#f39a3c','ast'],[38,58,'◆','#f39a3c',''],[28,24,'▣','#f2c94c','chkpt'],[72,28,'●','#3aa0ff','Omni'],[80,70,'✕','#ff5a5a','hostile']].forEach(m=>mark(e,...m))});
+</script></body></html>

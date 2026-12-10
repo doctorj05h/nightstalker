@@ -9,29 +9,29 @@
 	<KeyPackage>
 		<KeyGroup isActive="yes" isFolder="yes">
 			<name>interface</name>
-			<packageName></packageName>
-			<script></script>
-			<command></command>
+			<packageName />
+			<script />
+			<command />
 			<keyCode>33554431</keyCode>
 			<keyModifier>0</keyModifier>
 			<Key isActive="yes" isFolder="no">
 				<name>rotate target</name>
-				<packageName></packageName>
+				<packageName />
 				<script>sym.ui.rotateroomtarget()</script>
-				<command></command>
+				<command />
 				<keyCode>96</keyCode>
 				<keyModifier>67108864</keyModifier>
 			</Key>
 			<KeyGroup isActive="yes" isFolder="yes">
 				<name>movement</name>
-				<packageName></packageName>
-				<script></script>
-				<command></command>
+				<packageName />
+				<script />
+				<command />
 				<keyCode>33554431</keyCode>
 				<keyModifier>0</keyModifier>
 				<Key isActive="yes" isFolder="no">
 					<name>north</name>
-					<packageName></packageName>
+					<packageName />
 					<script>if gmcp.Room.Info.environment == 'bridge' then
   send('ship turn n')
 elseif gmcp.Room.Info.name == 'In space.' then
@@ -39,13 +39,13 @@ elseif gmcp.Room.Info.name == 'In space.' then
 else
   send("n")
 end</script>
-					<command></command>
+					<command />
 					<keyCode>56</keyCode>
 					<keyModifier>536870912</keyModifier>
 				</Key>
 				<Key isActive="yes" isFolder="no">
 					<name>south</name>
-					<packageName></packageName>
+					<packageName />
 					<script>if gmcp.Room.Info.environment == 'bridge' then
   send("ship turn s")
     elseif gmcp.Room.Info.name == 'In space.' then
@@ -53,13 +53,13 @@ end</script>
 else
   send("s")
 end</script>
-					<command></command>
+					<command />
 					<keyCode>50</keyCode>
 					<keyModifier>536870912</keyModifier>
 				</Key>
 				<Key isActive="yes" isFolder="no">
 					<name>east</name>
-					<packageName></packageName>
+					<packageName />
 					<script>if gmcp.Room.Info.environment == 'bridge' then
   send("ship turn e")
     elseif gmcp.Room.Info.name == 'In space.' then
@@ -67,13 +67,13 @@ end</script>
 else
   send("e")
 end</script>
-					<command></command>
+					<command />
 					<keyCode>54</keyCode>
 					<keyModifier>536870912</keyModifier>
 				</Key>
 				<Key isActive="yes" isFolder="no">
 					<name>west</name>
-					<packageName></packageName>
+					<packageName />
 					<script>if gmcp.Room.Info.environment == 'bridge' then
   send("ship turn w")
     elseif gmcp.Room.Info.name == 'In space.' then
@@ -81,13 +81,13 @@ end</script>
 else
   send("w")
 end</script>
-					<command></command>
+					<command />
 					<keyCode>52</keyCode>
 					<keyModifier>536870912</keyModifier>
 				</Key>
 				<Key isActive="yes" isFolder="no">
 					<name>northeast</name>
-					<packageName></packageName>
+					<packageName />
 					<script>if gmcp.Room.Info.environment == 'bridge' then
   send("ship turn ne")
     elseif gmcp.Room.Info.name == 'In space.' then
@@ -95,13 +95,13 @@ end</script>
 else
   send("ne")
 end</script>
-					<command></command>
+					<command />
 					<keyCode>57</keyCode>
 					<keyModifier>536870912</keyModifier>
 				</Key>
 				<Key isActive="yes" isFolder="no">
 					<name>northwest</name>
-					<packageName></packageName>
+					<packageName />
 					<script>if gmcp.Room.Info.environment == 'bridge' then
   send("ship turn nw")
     elseif gmcp.Room.Info.name == 'In space.' then
@@ -109,13 +109,13 @@ end</script>
 else
   send("nw")
 end</script>
-					<command></command>
+					<command />
 					<keyCode>55</keyCode>
 					<keyModifier>536870912</keyModifier>
 				</Key>
 				<Key isActive="yes" isFolder="no">
 					<name>southeast</name>
-					<packageName></packageName>
+					<packageName />
 					<script>if gmcp.Room.Info.environment == 'bridge' then
   send("ship turn se")
     elseif gmcp.Room.Info.name == 'In space.' then
@@ -123,13 +123,13 @@ end</script>
 else
   send("se")
 end</script>
-					<command></command>
+					<command />
 					<keyCode>51</keyCode>
 					<keyModifier>536870912</keyModifier>
 				</Key>
 				<Key isActive="yes" isFolder="no">
 					<name>southwest</name>
-					<packageName></packageName>
+					<packageName />
 					<script>if gmcp.Room.Info.environment == 'bridge' then
   send("ship turn sw")
     elseif gmcp.Room.Info.name == 'In space.' then
@@ -137,13 +137,13 @@ end</script>
 else
   send("sw")
 end</script>
-					<command></command>
+					<command />
 					<keyCode>49</keyCode>
 					<keyModifier>536870912</keyModifier>
 				</Key>
 				<Key isActive="yes" isFolder="no">
 					<name>in</name>
-					<packageName></packageName>
+					<packageName />
 					<script>if gmcp.Room.Info.environment == 'bridge' then
   send("ship halt")
     elseif gmcp.Room.Info.name == 'In space.' then
@@ -151,13 +151,13 @@ end</script>
 else
   send("in")
 end</script>
-					<command></command>
+					<command />
 					<keyCode>53</keyCode>
 					<keyModifier>536870912</keyModifier>
 				</Key>
 				<Key isActive="yes" isFolder="no">
 					<name>out</name>
-					<packageName></packageName>
+					<packageName />
 					<script>local target = gmcp.Char.Status.target:match('%w+')
 if gmcp.Room.Info.environment == 'bridge' then
   sendAll(
@@ -174,13 +174,13 @@ if gmcp.Room.Info.environment == 'bridge' then
 else
   send("out")
 end</script>
-					<command></command>
+					<command />
 					<keyCode>48</keyCode>
 					<keyModifier>536870912</keyModifier>
 				</Key>
 				<Key isActive="yes" isFolder="no">
 					<name>up</name>
-					<packageName></packageName>
+					<packageName />
 					<script>if gmcp.Room.Info.environment == 'bridge' then
 send("ship thrust 100 50")
 else
@@ -188,41 +188,41 @@ send("up")
 end
 
 </script>
-					<command></command>
+					<command />
 					<keyCode>45</keyCode>
 					<keyModifier>536870912</keyModifier>
 				</Key>
 				<Key isActive="yes" isFolder="no">
 					<name>down</name>
-					<packageName></packageName>
+					<packageName />
 					<script>if gmcp.Room.Info.environment == 'bridge' then
 send("ship thrust 100 100")
 else
 send("d")
 end</script>
-					<command></command>
+					<command />
 					<keyCode>43</keyCode>
 					<keyModifier>536870912</keyModifier>
 				</Key>
 				<Key isActive="yes" isFolder="no">
 					<name>*  slow thrust</name>
-					<packageName></packageName>
+					<packageName />
 					<script>if gmcp.Room.Info.environment == 'bridge' then
   send("ship thrust 80 18")
 else
 end</script>
-					<command></command>
+					<command />
 					<keyCode>42</keyCode>
 					<keyModifier>536870912</keyModifier>
 				</Key>
 				<Key isActive="yes" isFolder="no">
 					<name>/ ship vitals</name>
-					<packageName></packageName>
+					<packageName />
 					<script>if gmcp.Room.Info.environment == 'bridge' then
 send("ship vitals")
 send("ship details damage")
 end</script>
-					<command></command>
+					<command />
 					<keyCode>47</keyCode>
 					<keyModifier>536870912</keyModifier>
 				</Key>
@@ -230,6 +230,6 @@ end</script>
 		</KeyGroup>
 	</KeyPackage>
 	<HelpPackage>
-		<helpURL></helpURL>
+		<helpURL />
 	</HelpPackage>
 </MudletPackage>
