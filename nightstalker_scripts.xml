@@ -4930,6 +4930,7 @@ local defaults = {
   turncmd = "ship turn %s",    -- what the heading buttons send (%s = n, ne, e ...)
   range = "auto",              -- radar range in space units, or "auto"
   fontscale = 1.0,             -- text size multiplier (nsui font)
+  piratecmd = "ship travel to %s", -- clicking a pirate refinery puts this on the command line
 }
 for k, v in pairs(defaults) do
   if sh.config[k] == nil then sh.config[k] = v end
@@ -5002,7 +5003,7 @@ local function savefile() return getMudletHomeDir() .. "/nightstalker_spacehud.l
 local function groundfile() return getMudletHomeDir() .. "/nightstalker_spacehud_ground.lua" end
 
 function sh.save()
-  local data = { config = sh.config, stations = sh.stations, ynorth = sh.ynorth }
+  local data = { config = sh.config, stations = sh.stations, ynorth = sh.ynorth, pirates = sh.pirates }
   pcall(table.save, savefile(), data)
 end
 
@@ -5012,6 +5013,7 @@ function sh.load()
     for k, v in pairs(data.config or {}) do sh.config[k] = v end
     if type(data.stations) == "table" and #data.stations &gt; 0 then sh.stations = data.stations end
     sh.ynorth = data.ynorth
+    if type(data.pirates) == "table" then sh.pirates = data.pirates end
   end
 end
 
@@ -5415,7 +5417,16 @@ function sh.buildActions()
     p.tabs[name] = l
   end
   p.grid = sh.newGrid(p.body, "nsHUD.actions.b", 3, 4, 2, 2.5, 0, 10, 100, 90)
-  p.travel = sh.newGrid(p.body, "nsHUD.actions.s", 3, 8, 1.5, 1.2, 0, 10, 100, 90)
+  -- TRAVEL tab: a STATIONS | PIRATES switch, the station buttons, and the pirate list
+  p.sub = {}
+  for i, view in ipairs({ "STATIONS", "PIRATES" }) do
+    local l = Geyser.Label:new({ name = "nsHUD.actions.sub" .. i, x = pct((i - 1) * 50.5), y = "10%", width = "49.5%", height = "7%" }, p.body)
+    l:setClickCallback(function() sh.travelView = view; sh.paintActions() end)
+    p.sub[view] = l
+  end
+  p.travel = sh.newGrid(p.body, "nsHUD.actions.s", 3, 8, 1.5, 1.2, 0, 19, 100, 81)
+  p.pirates = Geyser.MiniConsole:new({ name = "nsHUD.pirates", x = 0, y = "19%", width = "100%", height = "81%" }, p.body)
+  p.pirates:hide()
 end
 
 function sh.setTab(name)
@@ -5548,13 +5559,102 @@ function sh.paintActions()
       on and t.soft or t.bg, t.border, on and t.accent or t.border, sh.rgba(t.accent, 0.2)))
     l:echo("&lt;center&gt;" .. sh.span(name, on and t.text or t.dim, 0.75, on) .. "&lt;/center&gt;")
   end
-  if sh.tab == "TRAVEL" then
+  local travel = sh.tab == "TRAVEL"
+  for view, l in pairs(p.sub) do
+    if travel then
+      local on = view == (sh.travelView or "STATIONS")
+      l:setStyleSheet(string.format(
+        "QLabel { background-color:%s; border:1px solid %s; border-radius:3px; } QLabel::hover { background-color:%s; }",
+        on and sh.rgba(t.accent, 0.25) or t.bg, on and t.accent or t.border, sh.rgba(t.accent, 0.2)))
+      l:echo("&lt;center&gt;" .. sh.span(view, on and t.text or t.dim, 0.7, on) .. "&lt;/center&gt;")
+      l:show()
+    else
+      l:hide()
+    end
+  end
+  if travel then
     for _, b in ipairs(p.grid) do b.label:hide() end
-    sh.fillGrid(p.travel, sh.travelSpecs())
+    if sh.travelView == "PIRATES" then
+      for _, b in ipairs(p.travel) do b.label:hide() end
+      p.pirates:show()
+      sh.paintPirates()
+    else
+      p.pirates:hide()
+      sh.fillGrid(p.travel, sh.travelSpecs())
+    end
   else
     for _, b in ipairs(p.travel) do b.label:hide() end
+    p.pirates:hide()
     sh.fillGrid(p.grid, sh.tabSpecs(sh.tab))
   end
+end
+
+-- ---------------------------------------------------------------- pirate refineries
+local strengthOrder = { Huge = 1, Large = 2, Medium = 3, Small = 4 }
+local strengthColour = { Huge = "red", Large = "orange", Medium = "gold", Small = "dim_grey" }
+
+local function ago(t)
+  if not t then return "never" end
+  local m = math.floor((os.time() - t) / 60)
+  if m &lt; 60 then return m .. "m ago" end
+  if m &lt; 2880 then return math.floor(m / 60) .. "h ago" end
+  return math.floor(m / 1440) .. "d ago"
+end
+
+function sh.paintPirates()
+  local p = sh.panels.actions
+  local win = "nsHUD.pirates"
+  local t = sh.theme()
+  local r, g, b = t.panel:match("#(%x%x)(%x%x)(%x%x)")
+  p.pirates:setColor(tonumber(r, 16) or 0, tonumber(g, 16) or 0, tonumber(b, 16) or 0)
+  p.pirates:setFontSize(math.max(7, math.floor(sh.fs(0.62))))
+  clearWindow(win)
+  local data = sh.pirates or {}
+  local list = {}
+  for _, e in ipairs(data.list or {}) do
+    if not sh.pirateFilter or e.type == sh.pirateFilter then list[#list + 1] = e end
+  end
+  local here = sh.pos and sh.pos.zone and sh.pos.zone:lower()
+  table.sort(list, function(a, b2)
+    local ah, bh = here and a.zone:lower() == here, here and b2.zone:lower() == here
+    if ah ~= bh then return ah end
+    local sa, sb = strengthOrder[a.strength] or 9, strengthOrder[b2.strength] or 9
+    if sa ~= sb then return sa &lt; sb end
+    return a.zone &lt; b2.zone
+  end)
+
+  cecho(win, string.format("&lt;dim_grey&gt;%d known%s, updated %s  ", #list,
+    sh.pirateFilter and (" " .. sh.pirateFilter) or "", ago(data.updated)))
+  if sh.pirateFilter then
+    cechoLink(win, "&lt;cyan&gt;[show all]", [[sym.spacehud.setPirateFilter(nil)]], "show every type", true)
+    cecho(win, " ")
+  end
+  cechoLink(win, "&lt;cyan&gt;[refresh]", [[send("station pirate refineries")]],
+    "station pirate refineries (works while docked at a station)", true)
+  cecho(win, "\n")
+  if #list == 0 then
+    cecho(win, "&lt;dim_grey&gt;\nNothing yet. Dock at a station and type STATION PIRATE REFINERIES.\n")
+    return
+  end
+  for _, e in ipairs(list) do
+    local samezone = here and e.zone:lower() == here
+    cechoLink(win, string.format("&lt;%s&gt;%-14s", samezone and "green" or "white", e.zone),
+      string.format([[sym.spacehud.pirateClick(%q)]], e.zone),
+      string.format(sh.config.piratecmd, e.zone) .. "  (puts it on the command line)", true)
+    cechoLink(win, string.format("&lt;ansi_cyan&gt;%-13s", e.type),
+      string.format([[sym.spacehud.setPirateFilter(%q)]], e.type), "only show " .. e.type, true)
+    cecho(win, string.format("&lt;%s&gt;%s\n", strengthColour[e.strength] or "white", e.strength))
+  end
+end
+
+function sh.setPirateFilter(kind)
+  sh.pirateFilter = kind
+  if sh.active then sh.paintActions() end
+end
+
+function sh.pirateClick(zone)
+  clearCmdLine()
+  printCmdLine(string.format(sh.config.piratecmd, zone))
 end
 
 -- ================================================================ target card
@@ -6423,6 +6523,39 @@ function sh.stationsEnd()
   sh.newstations = nil
 end
 
+-- ---------------------------------------------------------------- pirate refineries (STATION PIRATE REFINERIES)
+-- The list can come in two pages (Type MORE ...) with a prompt in between, so
+-- the capture runs until the closing line of dashes rather than the prompt.
+function sh.piratesStart()
+  sh.newpirates = { list = {}, stage = "header" }
+  if sh.pirateTimer then killTimer(sh.pirateTimer) end
+  -- give up after two minutes if the end never shows (keep what was read)
+  sh.pirateTimer = tempTimer(120, function() sh.piratesEnd() end)
+end
+
+function sh.pirateRow(zone, kind, strength)
+  local np = sh.newpirates
+  if not np then return end
+  np.stage = "rows"
+  table.insert(np.list, { zone = sh.trim(zone), type = sh.trim(kind), strength = sh.trim(strength) })
+end
+
+function sh.pirateDashes()
+  local np = sh.newpirates
+  if np and np.stage == "rows" and #np.list &gt; 0 then sh.piratesEnd() end
+end
+
+function sh.piratesEnd()
+  local np = sh.newpirates
+  sh.newpirates = nil
+  if sh.pirateTimer then killTimer(sh.pirateTimer); sh.pirateTimer = nil end
+  if np and #np.list &gt; 0 then
+    sh.pirates = { updated = os.time(), list = np.list }
+    sh.save()
+    if sh.active and sh.tab == "TRAVEL" then sh.paintActions() end
+  end
+end
+
 -- ---------------------------------------------------------------- alias
 function sh.command(sub, arg)
   sub = (sub or ""):lower()
@@ -6454,6 +6587,13 @@ function sh.command(sub, arg)
     if arg and arg:find("%%s") then sh.config.turncmd = arg; sh.save() end
     sh.echo("Heading buttons send: &lt;cyan&gt;" .. sh.config.turncmd)
     if sh.active then sh.paintHelm() end
+  elseif sub == "pirates" then
+    sh.tab, sh.travelView = "TRAVEL", "PIRATES"
+    sh.setPirateFilter(arg and arg ~= "" and arg:lower() ~= "all" and arg:lower() or nil)
+    sh.echo("Pirate list" .. (sh.pirateFilter and (": " .. sh.pirateFilter) or "") .. " is in the TRAVEL tab.")
+  elseif sub == "piratecmd" then
+    if arg and arg:find("%%s") then sh.config.piratecmd = arg; sh.save() end
+    sh.echo("Clicking a pirate refinery puts on the command line: &lt;cyan&gt;" .. sh.config.piratecmd)
   elseif sub == "list" then
     sh.toggleList()
   elseif sub == "tab" and arg then
@@ -6473,6 +6613,8 @@ function sh.command(sub, arg)
     cecho("  &lt;cyan&gt;nsui turn &lt;command with %s&gt;&lt;white&gt; what the heading buttons send (now: " .. sh.config.turncmd .. ")\n")
     cecho("  &lt;cyan&gt;nsui list&lt;white&gt;                  show the Beacon list over the radar\n")
     cecho("  &lt;cyan&gt;nsui tab flight|mining|combat|utility|travel&lt;white&gt;\n")
+    cecho("  &lt;cyan&gt;nsui pirates [type|all]&lt;white&gt;    pirate refinery list, optionally one type (e.g. diamene)\n")
+    cecho("  &lt;cyan&gt;nsui piratecmd &lt;command with %s&gt;&lt;white&gt; what clicking a refinery puts on the command line\n")
     cecho("  &lt;cyan&gt;nsui reset&lt;white&gt;                 clear cooldowns, target and contacts\n")
   end
 end
