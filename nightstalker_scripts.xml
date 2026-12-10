@@ -3776,7 +3776,7 @@ end</script>
 
   ['Nanoseer'] = function()
     sym.hunter.flags.frozen = false
-    sym.pvp.flags.freezestacks = 0
+    if sym.freeze then sym.freeze.clear() else sym.pvp.flags.freezestacks = 0 end
     sym.pvp.flags.multiswarm = false
     sym.hunter.flags.multistrike = false
     sym.pvp.flags.stacksNeeded = 10
@@ -4469,6 +4469,117 @@ end</script>
 local limbtarget = {' right arm', ' left arm', ' right leg', ' left leg'}
 limbrotation = limbrotation or 1
     send('void limbdrain '..sym.target..limbtarget[limbrotation])
+end</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>freeze tracker</name>
+				<packageName />
+				<script>-- Freeze stacks, counted for each target by name, so switching away and back
+-- (or re-targeting the same thing to stop a windup) keeps the count.
+-- sym.pvp.flags.freezestacks always mirrors your current target's count,
+-- so the aliases that read it work as before.
+sym.freeze = sym.freeze or {}
+local F = sym.freeze
+F.targets = F.targets or {}   -- [lower-case name] = { n = stacks, name = name, at = time of last change }
+F.forgetAfter = 60            -- an old count is dropped if nothing changed it for this long (seconds)
+
+local function key(name)
+  return name and name:lower():gsub("^%s+", ""):gsub("%s+$", "") or nil
+end
+
+local function entry(name)
+  local k = key(name or F.current)
+  if not k or k == "" then return nil end
+  local e = F.targets[k]
+  if e and getEpoch() - e.at &gt; F.forgetAfter then e = nil end
+  if not e then
+    e = { n = 0, name = name or F.current, at = getEpoch() }
+    F.targets[k] = e
+  end
+  return e
+end
+
+local function sync()
+  local e = F.current and F.targets[key(F.current)]
+  sym.pvp.flags.freezestacks = e and e.n or 0
+end
+
+function F.isCurrent(name)
+  return F.current ~= nil and key(name) == key(F.current)
+end
+
+function F.get(name)
+  local e = entry(name)
+  return e and e.n or 0
+end
+
+-- the full banner after a gain, the short line after a loss
+function F.show(name, gained)
+  name = name or F.current
+  local n = F.get(name)
+  local who = F.isCurrent(name) and "" or ("&lt;grey&gt; (" .. (name or "?") .. ")")
+  if gained then
+    cecho('\n&lt;cyan&gt;✲❄*❄✲ &lt;ansi_027&gt;Freeze Stacks&lt;white&gt;: ' .. n .. who ..
+      '&lt;cyan&gt; ✲❄*❄✲ &lt;ansi_027&gt;Needed&lt;white&gt;:&lt;cyan&gt; *&gt;:&lt;white&gt;&lt;b&gt;' ..
+      (sym.pvp.flags.stacksNeeded or 10) .. '&lt;/b&gt;&lt;cyan&gt;:&lt;*\n\n')
+  else
+    cecho('\n\n&lt;cyan&gt; Current Freeze Stacks: ' .. n .. who .. '\n')
+  end
+end
+
+function F.set(name, n)
+  local e = entry(name)
+  if not e then return end
+  e.n = math.max(0, math.floor(tonumber(n) or 0))
+  e.at = getEpoch()
+  sync()
+end
+
+function F.add(name, d, quiet)
+  local e = entry(name)
+  if not e then return end
+  local before = e.n
+  F.set(name, e.n + d)
+  if not quiet and e.n ~= before then F.show(name, d &gt; 0) end
+  if d &gt; 0 and F.targetIsPlayer() then enableTimer("frozen") end
+end
+
+-- your target changed: re-targeting the same one keeps its count
+function F.onTarget(name)
+  if F.isCurrent(name) then return end
+  F.current = name
+  entry(name)
+  sync()
+end
+
+-- the target died or the fight is over
+function F.clear(name)
+  local k = key(name or F.current)
+  if k then F.targets[k] = nil end
+  sync()
+end
+
+-- the game says shatter needs N and you don't have it, so you have N-1 at most
+function F.onNotWeakened(name, needed)
+  needed = tonumber(needed)
+  if not needed then return end
+  sym.pvp.flags.stacksNeeded = needed
+  local e = entry(name)
+  if e and e.n &gt;= needed then
+    F.set(name, needed - 1)
+    cecho('\n&lt;cyan&gt; Freeze stacks corrected to ' .. e.n .. ' or fewer (the game wants ' .. needed .. ').\n')
+  end
+end
+
+-- players don't show their cures, so their stacks are worn down on a timer instead
+function F.targetIsPlayer()
+  local name = F.current
+  if not name then return false end
+  for _, p in ipairs((gmcp.Room and gmcp.Room.Players) or {}) do
+    if p.name and p.name:lower() == name:lower() then return true end
+  end
+  return false
 end</script>
 				<eventHandlerList />
 			</Script>
