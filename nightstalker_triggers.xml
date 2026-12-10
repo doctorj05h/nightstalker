@@ -6652,16 +6652,14 @@ if caster ~= "You" then
     cecho("&lt;cyan&gt; The room can again be drained.")
   end)
 end
--- three stacks on everyone in the room but the caster; only your target is tracked
+-- three stacks on everyone in the room but the caster
 tempTimer(.2, function()
   local extra = 0
   if caster == "You" and (possibleStacks or 0) &gt; 3 and string.find(gmcp.Room.Info.area or "", 'Vihana') then
     extra = possibleStacks - 3
   end
   possibleStacks = 0
-  if sym.freeze.current and not sym.freeze.isCurrent(caster) then
-    sym.freeze.add(sym.freeze.current, 3 + extra)
-  end
+  sym.freeze.onRoomdrain(caster, 3 + extra)
 end)</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>

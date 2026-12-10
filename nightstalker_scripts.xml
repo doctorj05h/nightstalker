@@ -4546,6 +4546,29 @@ function F.add(name, d, quiet)
   if d &gt; 0 and F.targetIsPlayer() then enableTimer("frozen") end
 end
 
+-- roomdrain puts Frozen on everyone in the room except the caster:
+-- your target gets d (3, or more in a Vihana area), every other mob and player 3, quietly
+function F.onRoomdrain(caster, d)
+  local me = gmcp.Char and gmcp.Char.Status and gmcp.Char.Status.name
+  local done = {}
+  local function hit(name, n)
+    local k = key(name)
+    if not k or k == "" or done[k] then return end
+    if caster ~= "You" and k == key(caster) then return end
+    if me and k == key(me) then return end
+    done[k] = true
+    F.add(name, n, not F.isCurrent(name))
+  end
+  if F.current then hit(F.current, d or 3) end
+  for _, it in ipairs((sym.ui and sym.ui.roomitems) or {}) do
+    local a = it.attrib or ""
+    if it.name and a:find("m", 1, true) and not a:find("x", 1, true) then hit(it.name, 3) end
+  end
+  for _, pl in ipairs((sym.ui and sym.ui.roomplayers) or {}) do
+    if pl.name then hit(pl.name, 3) end
+  end
+end
+
 -- your target changed: re-targeting the same one keeps its count
 function F.onTarget(name)
   if F.isCurrent(name) then return end
