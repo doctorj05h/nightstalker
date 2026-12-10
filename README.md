@@ -14,7 +14,7 @@ To install, import each file in Mudlet via the Package Manager (or drag it into 
 
 ## Space HUD (in `nightstalker_scripts.xml`, `nightstalker_triggers.xml`, `nightstalker_aliases.xml`)
 
-A full-screen space layout that replaces the ground layout while you fly. Type `nsui` in game for its commands. See `mockups/mock_b_tactical.html` for the layout.
+A full-screen space layout that replaces the ground layout while you fly. Type `nsui` in game for its commands.
 
 - **Switching.** It comes up when the ship launches from a station, and the ground layout comes back when you dock. Your ground windows are put back exactly as they were. `nsui space` / `nsui ground` switch by hand; `nsui auto off` stops the automatic switch. If you log in mid-flight, the first space prompt brings it up.
 - **Sizing.** Every panel is a % of the Mudlet window and the text size follows the window width, so it fits any screen. `nsui font 1.2` (or `+` / `-`) makes the text bigger or smaller.
