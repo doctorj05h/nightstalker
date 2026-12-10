@@ -48,7 +48,7 @@ def compass(hot="nw"):
     cells=[("nw","↖"),("n","↑"),("ne","↗"),("w","←"),("stop","■"),("e","→"),("sw","↙"),("s","↓"),("se","↘")]
     h=""
     for d,a in cells:
-        if d=="stop": h+='<div class="btn r">■<small>SLOW</small></div>'
+        if d=="stop": h+='<div class="btn r">■<small>HALT</small></div>'
         else: h+=f'<div class="btn c{" hot" if d==hot else ""}"><span style="font-size:1.5em">{a}</span><small>{d.upper()}</small></div>'
     return f'<div class=grid style="grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)">{h}</div>'
 
@@ -56,11 +56,12 @@ def btns(items, cols):
     h="".join(f'<div class="btn {c}">{t}<small>{s}</small></div>' for t,c,s in items)
     return f'<div class=grid style="grid-template-columns:repeat({cols},1fr);grid-auto-rows:1fr">{h}</div>'
 
-MANEUVER=[("SKIP","pu","ready"),("FLYBY","pu","ready"),("HARDTURN","pu dim","32s"),("EVADE","pu","ready")]
-THROTTLE=[("THRUST","g","+1"),("FULL","g","max"),("SLOW","y","-1"),("ALL STOP","r","0")]
-MINING=[("TETHER","o","asteroid"),("SCAN","c","beacon"),("CRUSH","o","auto"),("UNLOAD","o","refinery")]
-COMBAT=[("TARGET","r","nearest"),("FIRE","r","all wpn"),("AUTOFIRE","r","toggle"),("COUNTER","y","measures")]
-UTIL=[("REPAIR","g","hull"),("DAMAGE","c","details"),("DOCK","c","station"),("GROUND UI","pu","nsui ground")]
+MANEUVER=[("SKIP","pu","perform skip"),("FLYBY","pu","perform flyby"),("REVERSE","pu","reversethrust"),("REFLEXES","pu dim","cooldown 32s"),("180","pu","perform 180"),("OVERLOAD","pu","dist? →cmdline")]
+THROTTLE=[("THRUST","g","100%"),("THRUST","g","50%"),("THRUST","g","25%"),("HALT","r","ship halt")]
+MINING=[("PROBE","o","asteroid"),("TETHER","o","asteroid"),("CRUSH","o","[stop]"),("UNTETHER","o","release")]
+MINING2=[("SCOOPS","o","deploy"),("COMPRESS","o","gas"),("MAT.SCAN","c","asteroid"),("DELIVER","o","mothership")]
+COMBAT=[("TARGET","r","nearest"),("FIRE","r","weapon fire"),("COUNTER","y","measures"),("SHIELD","bl","side?"),("CONE","c","on/off"),("REPAIR","g","auto")]
+UTIL=[("DOCK","c","ship dock"),("BEACON","c","ship beacon"),("PATH SCAN","c","obstacles"),("TRAVEL TO","c","→cmdline"),("VITALS","c","ship vitals"),("GROUND UI","pu","nsui ground")]
 
 TOP='<div class=top><span>Connect</span><span>Triggers</span><span>Aliases</span><span>Scripts</span><span>Keys</span><span>Map</span><span>Settings</span><span class=sp><span class=mode>SPACE MODE</span></span></div>'
 CMD='<div class=cmd><b>sht</b><span class=k>Mudlet command line</span><span style="margin-left:auto" class=k>N:0.138 S:0.003</span></div>'
@@ -82,8 +83,8 @@ T, B = 4.2, 96.6   # usable band (below toolbar, above command line)
 helm = f'''<div style="position:absolute;inset:.5em;display:grid;grid-template-columns:22% 14% 1fr 1fr;gap:.8em">
 <div><div class=k style="margin-bottom:.3em">HEADING</div><div style="height:85%">{compass()}</div></div>
 <div><div class=k style="margin-bottom:.3em">THROTTLE</div><div style="height:85%">{btns(THROTTLE,1)}</div></div>
-<div><div class=k style="margin-bottom:.3em">MANEUVERS · MINING</div><div style="height:85%">{btns(MANEUVER+MINING,2)}</div></div>
-<div><div class=k style="margin-bottom:.3em">COMBAT · UTILITY</div><div style="height:85%">{btns(COMBAT+UTIL,2)}</div></div></div>'''
+<div><div class=k style="margin-bottom:.3em">TRICKS · MINING</div><div style="height:85%">{btns(MANEUVER+MINING,2)}</div></div>
+<div><div class=k style="margin-bottom:.3em">COMBAT · UTILITY</div><div style="height:85%">{btns(COMBAT[:4]+UTIL[:4]+[COMBAT[5],UTIL[5]],2)}</div></div></div>'''
 sysA = f'''{bars()}<div style="display:grid;grid-template-columns:1fr 1fr;gap:.2em .8em;margin-top:.4em">
 <span class=k>Speed</span><span class=gr>0 / 8</span><span class=k>Heading</span><span class=cy>NW</span>
 <span class=k>Location</span><span>Aleph (191,163)</span><span class=k>Cargo</span><span class=or>142 / 400</span>
@@ -108,23 +109,23 @@ tgt = f'''<div style="display:grid;grid-template-columns:1fr 1fr;gap:1em;height:
 <div><div style="font-size:var(--fs-l)" class=rd>✕ Pirate Corvette #4412</div><div class=k>dist 6 · bearing NE · hostile</div>
 <div class=k style="margin-top:.4em">HULL</div><div class=bar><i style="width:47%;background:#c94a2a"></i><span>1880/4000</span></div>
 <div class=k>SHIELD</div><div class=bar><i style="width:12%;background:#2672c9"></i><span>620/5000</span></div></div>
-<div>{btns([("FIRE ALL","r","wpn fire"),("AUTOFIRE","r","on"),("RAILGUN","o","ready"),("MISSILE","o","8s"),("NEXT TGT","y","cycle"),("COUNTER","y","measures")],2)}</div></div>'''
+<div>{btns([("FIRE ALL","r","weapon fire"),("AUTOFIRE","r","on"),("COUNTER","y","measures"),("SHIELD","bl","side?"),("SCAN TGT","c","ship scan"),("REPAIR","g","auto")],2)}</div></div>'''
 tabsB = '<div class=tabs style="padding:0 0 .4em"><div class=on>FLIGHT</div><div>MINING</div><div>COMBAT</div><div>UTILITY</div></div>'
 B_ = ('<div class="p" style="left:0;top:4.2%;width:100%;height:5.2%">'+strip+'</div>'
    + P(0,9.4,36,B-9.4,"MAIN",OUT)
    + P(36,9.4,34,54,"TACTICAL RADAR",'<div class="radar stars space" style="position:absolute;inset:0"></div>',"","range 50")
    + P(36,63.4,34,B-63.4,"TARGET",tgt)
    + P(70,9.4,30,44,"HELM",f'<div style="position:absolute;inset:.5em;display:grid;grid-template-columns:3fr 1fr;gap:.6em"><div>{compass("ne")}</div><div>{btns(THROTTLE,1)}</div></div>')
-   + P(70,53.4,30,B-53.4,"ACTIONS",f'{tabsB}<div style="height:86%">{btns(MANEUVER+[("TETHER","o","asteroid"),("SCAN","c","beacon"),("REPAIR","g","hull"),("DOCK","c","station"),("TARGET","r","nearest"),("DAMAGE","c","details"),("BEACON","c","refresh"),("GROUND UI","pu","nsui ground")],3)}</div>'))
+   + P(70,53.4,30,B-53.4,"ACTIONS",f'{tabsB}<div style="height:86%">{btns(MANEUVER+UTIL,3)}</div>'))
 open("mock_b_tactical.html","w").write(page("Space HUD B - Tactical",B_))
 
 # ---------- Mock C: Command Dock (laptop friendly) ----------
 dock = f'''<div style="position:absolute;inset:.5em;display:grid;grid-template-columns:16% 9% 1fr;gap:.8em">
 <div>{compass("w")}</div><div>{btns(THROTTLE,1)}</div>
 <div style="display:grid;grid-template-rows:repeat(3,1fr);gap:.4em">
- <div style="display:grid;grid-template-columns:8em 1fr;gap:.5em;align-items:center"><span class=pr>MANEUVER</span>{btns(MANEUVER+[("BOOST","pu","overdrive")],5)}</div>
- <div style="display:grid;grid-template-columns:8em 1fr;gap:.5em;align-items:center"><span class=or>MINING</span>{btns(MINING+[("MINE LOOP","o","auto")],5)}</div>
- <div style="display:grid;grid-template-columns:8em 1fr;gap:.5em;align-items:center"><span class=rd>COMBAT/UTIL</span>{btns([("TARGET","r","nearest"),("FIRE","r","all"),("REPAIR","g","hull"),("DOCK","c","station"),("GROUND UI","pu","nsui")],5)}</div>
+ <div style="display:grid;grid-template-columns:8em 1fr;gap:.5em;align-items:center"><span class=pr>TRICKS</span>{btns(MANEUVER,6)}</div>
+ <div style="display:grid;grid-template-columns:8em 1fr;gap:.5em;align-items:center"><span class=or>MINING</span>{btns(MINING+MINING2[:2],6)}</div>
+ <div style="display:grid;grid-template-columns:8em 1fr;gap:.5em;align-items:center"><span class=rd>COMBAT/UTIL</span>{btns(COMBAT[:3]+[COMBAT[5],UTIL[0],UTIL[5]],6)}</div>
 </div></div>'''
 vit = f'''<div style="position:absolute;inset:.25em .7em;display:flex;gap:1.4em;align-items:center">
 <span class=go>HULL 4009</span><span class=bl>SHLD 8500</span><span class=pr>CAP 100%</span><span class=gr>SPD 2</span><span class=cy>HDG W</span>
