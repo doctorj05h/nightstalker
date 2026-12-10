@@ -5138,10 +5138,12 @@ end
 
 -- text size in pixels, from the window width: big screens get big text,
 -- laptops get small text. mult scales it for titles / small print.
+-- (sized from both width and height, so very wide or very tall windows don't overshoot)
 function sh.fs(mult)
-  local w = getMainWindowSize()
-  local base = math.floor((w or 1600) * 0.0078 * (sh.config.fontscale or 1) + 0.5)
-  base = math.max(9, math.min(22, base))
+  local w, h = getMainWindowSize()
+  w, h = w or 1600, h or 900
+  local base = math.floor(math.min(w * 0.0078, h * 0.0139) * (sh.config.fontscale or 1) + 0.5)
+  base = math.max(9, math.min(40, base))
   return math.max(7, math.floor(base * (mult or 1) + 0.5))
 end
 
@@ -5271,8 +5273,8 @@ function sh.paintButton(b)
     QLabel::hover { background: %s; border: %dpx solid %s; }]],
     bg, bw, border, sh.rgba(col, 0.2), bw, col))
   local sub = s.subfn and s.subfn() or s.sub
-  local html = sh.span(s.title or "", fg, s.big and 1.5 or 0.9, true)
-  if sub and sub ~= "" then html = html .. "&lt;br&gt;" .. sh.span(sub, subc, 0.68) end
+  local html = sh.span(s.title or "", fg, s.big and 2.4 or 1.05, true)
+  if sub and sub ~= "" then html = html .. "&lt;br&gt;" .. sh.span(sub, subc, 0.78) end
   b.label:echo("&lt;center&gt;" .. html .. "&lt;/center&gt;")
   if b.tip ~= (s.tip or s.cmd or s.fill) then
     b.tip = s.tip or s.cmd or s.fill
@@ -5304,9 +5306,10 @@ function sh.fillGrid(grid, specs)
   end
 end
 
-function sh.newLabel(parent, name, x, y, w, h)
+function sh.newLabel(parent, name, x, y, w, h, top)
   local l = Geyser.Label:new({ name = name, x = x, y = y, width = w, height = h }, parent)
-  l:setStyleSheet("background-color: rgba(0,0,0,0);")
+  -- top: text starts at the top-left instead of being centred up and down
+  l:setStyleSheet("background-color: rgba(0,0,0,0);" .. (top and " qproperty-alignment: 'AlignLeft | AlignTop';" or ""))
   return l
 end
 
@@ -5357,10 +5360,10 @@ function sh.paintStrip()
   sh.styleGauge(p.hull, sh.C.hull)
   sh.styleGauge(p.shield, sh.C.shield, hit)
   sh.styleGauge(p.cap, sh.C.cap, sh.capneed and cappct &lt; sh.capneed)
-  p.hull:setValue(hull, math.max(hullmax, 1), sh.span(string.format("&amp;nbsp;%d / %d", hull, hullmax), "#ffffff", 0.75))
-  p.shield:setValue(shd, math.max(shdmax, 1), sh.span(string.format("&amp;nbsp;%d / %d", shd, shdmax), "#ffffff", 0.75))
+  p.hull:setValue(hull, math.max(hullmax, 1), sh.span(string.format("&amp;nbsp;%d / %d", hull, hullmax), "#ffffff", 0.9, true))
+  p.shield:setValue(shd, math.max(shdmax, 1), sh.span(string.format("&amp;nbsp;%d / %d", shd, shdmax), "#ffffff", 0.9, true))
   p.cap:setValue(math.max(cappct, 0), 100, sh.span(string.format("&amp;nbsp;%d%%%s", cappct,
-    sh.capneed and string.format("  (need %d%%)", sh.capneed) or ""), "#ffffff", 0.75))
+    sh.capneed and string.format("  (need %d%%)", sh.capneed) or ""), "#ffffff", 0.9, true))
 
   -- marker on the capacitor bar at the charge the last trick needed
   if sh.capneed and cappct &lt; sh.capneed then
@@ -5374,8 +5377,8 @@ function sh.paintStrip()
   local cells = '&lt;table width="100%%" cellspacing="0" cellpadding="0"&gt;&lt;tr&gt;'
     .. '&lt;td width="31%%"&gt;%s&lt;/td&gt;&lt;td width="2%%"&gt;&lt;/td&gt;&lt;td width="31%%"&gt;%s&lt;/td&gt;&lt;td width="2%%"&gt;&lt;/td&gt;&lt;td&gt;%s&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;'
   p.caption:echo(string.format(cells,
-    sh.span("HULL", t.dim, 0.7), sh.span("SHIELD" .. (hit and "  &amp;#9888;" or ""), hit and sh.C.red or t.dim, 0.7),
-    sh.span("CAPACITOR", t.dim, 0.7)))
+    sh.span("HULL", t.dim, 0.85), sh.span("SHIELD" .. (hit and "  &amp;#9888;" or ""), hit and sh.C.red or t.dim, 0.85),
+    sh.span("CAPACITOR", t.dim, 0.85)))
 
   local speed = sh.speed or sh.vital("ship_speed") or 0
   local h = sh.heading()
@@ -5385,10 +5388,10 @@ function sh.paintStrip()
   local loc = sh.pos and string.format("%s (%d, %d)", sh.pos.zone, sh.pos.x, sh.pos.y) or "position unknown"
   p.info:echo(string.format(
     '&lt;table width="100%%"&gt;&lt;tr&gt;&lt;td&gt;%s %s&lt;br&gt;%s&lt;/td&gt;&lt;td&gt;%s %s&lt;/td&gt;&lt;td align="right"&gt;%s&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;',
-    sh.span("SPD", t.dim, 0.7), sh.span(tostring(speed), sh.C.green, 1.3, true),
-    sh.span(sh.maxpct and ("max " .. sh.maxpct .. "%") or "", t.dim, 0.65),
-    sh.span("HDG", t.dim, 0.7), sh.span(h and sh.dirs[h]:upper() or "?", sh.C.cyan, 1.3, true),
-    sh.span(loc, t.dim, 0.7) .. "&lt;br&gt;" .. table.concat(badges, " ")))
+    sh.span("SPD", t.dim, 0.85), sh.span(tostring(speed), sh.C.green, 1.6, true),
+    sh.span(sh.maxpct and ("max " .. sh.maxpct .. "%") or "", t.dim, 0.8),
+    sh.span("HDG", t.dim, 0.85), sh.span(h and sh.dirs[h]:upper() or "?", sh.C.cyan, 1.6, true),
+    sh.span(loc, t.dim, 0.85) .. "&lt;br&gt;" .. table.concat(badges, " ")))
 end
 
 -- current heading 1..8: a recent rotation line wins over GMCP for a moment
@@ -5786,7 +5789,7 @@ end
 -- ================================================================ target card
 function sh.buildTarget()
   local p = sh.newPanel("target", "TARGET")
-  p.info = sh.newLabel(p.body, "nsHUD.target.info", "0%", "0%", "56%", "100%")
+  p.info = sh.newLabel(p.body, "nsHUD.target.info", "1%", "2%", "55%", "96%", true)
   p.grid = sh.newGrid(p.body, "nsHUD.target.b", 2, 3, 3, 3, 58, 0, 42, 100)
 end
 
@@ -5823,7 +5826,7 @@ function sh.paintTarget()
   else
     p.title, p.right, p.rightcolour = "SHIP STATUS", "no target", t.dim
     local v = gmcp and gmcp.Char and gmcp.Char.Vitals or {}
-    add(sh.span(v.ship_name or "Ship", sh.C.gold, 1.0, true))
+    add(sh.span(v.ship_name or "Ship", sh.C.gold, 1.2, true))
     local comps = {
       { "Engine", "ship_dmg_engine", "engine_bf" }, { "Shield", "ship_dmg_shield", "shield_bf" },
       { "Capacitor", "ship_dmg_cap", "capacitor_bf" }, { "Sensor", "ship_dmg_sensor", "sensor_bf" },
@@ -5833,8 +5836,8 @@ function sh.paintTarget()
       local hp = 100 - (tonumber(v[comp[2]]) or 0)
       local bf = _G[comp[3]]
       local warn = bf and bf ~= "No" and sh.span("  BACKFIRING", sh.C.red, 0.7, true) or ""
-      add(sh.span(string.format("%-10s", comp[1]):gsub(" ", "&amp;nbsp;"), t.dim, 0.8)
-        .. sh.span(hp .. "%", compColour(hp), 0.8, true) .. warn)
+      add(sh.span(string.format("%-10s", comp[1]):gsub(" ", "&amp;nbsp;"), t.dim, 0.9)
+        .. sh.span(hp .. "%", compColour(hp), 0.9, true) .. warn)
     end
     if sh.sides then
       add(sh.span(string.format("Shields F%d R%d L%d R%d",
@@ -5842,15 +5845,23 @@ function sh.paintTarget()
     end
   end
 
-  -- weapons, from your weapon tracking and the ready/ammo lines
-  local wl = {}
-  for id, w in pairs(sh.weapons) do
-    wl[#wl + 1] = sh.span((w.ready and "&amp;#9679; " or "&amp;#9675; ") .. (w.name or "#" .. id), w.ready and sh.C.green or t.dim, 0.7)
-      .. (w.ammo and sh.span(" " .. w.ammo, t.dim, 0.65) or "")
-  end
-  if #wl &gt; 0 then
-    table.sort(wl)
-    add(table.concat(wl, "&lt;br&gt;"))
+  -- weapons: your "ship weapons" tracking (sym.space.weapon) plus the ready/ammo lines
+  local weapons = sh.weaponList()
+  if #weapons &gt; 0 then
+    local ready = 0
+    for _, w in ipairs(weapons) do if w.ready then ready = ready + 1 end end
+    add("")
+    add(sh.span("WEAPONS ", t.dim, 0.8) .. sh.span(string.format("%d / %d ready", ready, #weapons),
+      ready == #weapons and sh.C.green or sh.C.gold, 0.85, true))
+    local cells, row = {}, {}
+    for i, w in ipairs(weapons) do
+      row[#row + 1] = sh.span((w.ready and "&amp;#9679;" or "&amp;#9675;") .. "&amp;nbsp;" .. w.label, w.ready and sh.C.green or t.dim, 0.72)
+      if #row == 2 or i == #weapons then
+        cells[#cells + 1] = table.concat(row, "&amp;nbsp;&amp;nbsp;&amp;nbsp;")
+        row = {}
+      end
+    end
+    add(table.concat(cells, "&lt;br&gt;"))
   end
   p.info:echo(table.concat(lines, "&lt;br&gt;"))
   sh.paintHead(p)
@@ -5886,6 +5897,29 @@ function sh.paintTarget()
     }
   end
   sh.fillGrid(p.grid, specs)
+end
+
+-- every weapon we know of, sorted by id: { id, label, ready }
+function sh.weaponList()
+  local byid = {}
+  if sym.space and type(sym.space.weapon) == "table" then
+    for id, w in pairs(sym.space.weapon) do
+      byid[tostring(id)] = { id = tostring(id), ready = w.ready == "Yes", kind = w.type }
+    end
+  end
+  for id, w in pairs(sh.weapons) do
+    local e = byid[id] or { id = id }
+    e.name = w.name
+    if e.ready == nil then e.ready = w.ready end
+    byid[id] = e
+  end
+  local list = {}
+  for _, e in pairs(byid) do
+    e.label = e.name and e.name:gsub(" #%d+$", "") .. " #" .. e.id or ("#" .. e.id .. (e.kind and (" " .. e.kind) or ""))
+    list[#list + 1] = e
+  end
+  table.sort(list, function(a, b) return (tonumber(a.id) or 0) &lt; (tonumber(b.id) or 0) end)
+  return list
 end
 
 -- FIRE: your weapon routine when the ship has weapons
@@ -6074,8 +6108,8 @@ function sh.plot()
   local rad = s * 0.45
   local items = sh.radarItems()
   local range = sh.radarRange(items)
-  local fs = sh.fs(0.7)
-  local w, h = math.floor(s * 0.34), fs * 3
+  local fs = sh.fs(0.8)
+  local w, h = math.floor(s * 0.3), math.floor(fs * 3.6)
   local used = 0
 
   for _, c in ipairs(items) do
@@ -6093,8 +6127,8 @@ function sh.plot()
       local name = c.dest and string.format("dest %d,%d", c.x, c.y) or shortName(c)
       if c.fresh and c.fresh &gt; sh.now() then name = "NEW " .. name end
       l:resize(w, h)
-      l:move(math.floor(s / 2 + px - w / 2), math.floor(s / 2 + py - fs * 0.9))
-      l:echo("&lt;center&gt;" .. sh.span(glyph, col, 1.15, true) .. "&lt;br&gt;" .. sh.span(name, edge and t.dim or col, 0.62) .. "&lt;/center&gt;")
+      l:move(math.floor(s / 2 + px - w / 2), math.floor(s / 2 + py - fs * 0.8))
+      l:echo("&lt;center&gt;" .. sh.span(glyph, col, 1.2, true) .. "&lt;br&gt;" .. sh.span(name, edge and t.dim or col, 0.7) .. "&lt;/center&gt;")
       local tip = string.format("%s\n%s %s%s", c.desc or "", c.dist and (c.dist .. "su") or "", c.dir or "",
         exact and "" or "  (approximate)")
       if l.setToolTip then pcall(l.setToolTip, l, tip) end
@@ -6106,10 +6140,10 @@ function sh.plot()
 
   -- your ship in the middle, pointing where GMCP says
   local hd = sh.heading()
-  local sz = fs * 3
+  local sz = math.floor(fs * 3.6)
   R.ship:resize(sz, sz)
   R.ship:move(math.floor(s / 2 - sz / 2), math.floor(s / 2 - sz / 2))
-  R.ship:echo("&lt;center&gt;" .. sh.span(hd and sh.arrows[hd] or "&amp;#9679;", sh.C.green, 2.1, true) .. "&lt;/center&gt;")
+  R.ship:echo("&lt;center&gt;" .. sh.span(hd and sh.arrows[hd] or "&amp;#9679;", sh.C.green, 2.6, true) .. "&lt;/center&gt;")
 
   local right = "range " .. range .. (tonumber(sh.config.range) and "" or " auto")
   if sh.alert and sh.alert.until_ &gt; sh.now() then
