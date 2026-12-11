@@ -146,6 +146,9 @@ if cmd == "" or cmd == "help" then
   &lt;yellow&gt;ntr blocked             &lt;reset&gt;map exits locked because they didn't work
   &lt;yellow&gt;ntr unblock #           &lt;reset&gt;unlock one again
   &lt;yellow&gt;ntr faillimit N         &lt;reset&gt;resends without moving before an exit counts as broken (0 = off)
+  &lt;yellow&gt;ntr backup              &lt;reset&gt;map backup status (special exits kept in case a new map drops them)
+  &lt;yellow&gt;ntr backup now|on|off   &lt;reset&gt;back up the current map now / turn the backup on or off
+  &lt;yellow&gt;ntr restored            &lt;reset&gt;exits put back from the backup since the last map load
   &lt;yellow&gt;ntr apply               &lt;reset&gt;re-apply learned exits and weights now
 ]])
 elseif cmd == "status" then
@@ -292,6 +295,33 @@ elseif cmd == "faillimit" then
   T.data.settings.failLimit = math.floor(n)
   T.save()
   echo("Fail limit set to " .. T.data.settings.failLimit .. ".")
+elseif cmd == "backup" then
+  local a = rest:lower()
+  if a == "on" or a == "off" then
+    T.data.settings.keepMapExits = a == "on"
+    T.save()
+    echo("Map backup " .. a .. ".")
+    if a == "on" then T.reapply(true) end
+  elseif a == "now" then
+    if not T.data.settings.keepMapExits then echo("The map backup is off. NTR BACKUP ON to use it.") return end
+    if T.captureBackup() == 0 then echo("Backup already up to date.") end
+  else
+    local n = 0
+    for _ in pairs(T.backup) do n = n + 1 end
+    echo(string.format("Map backup is &lt;yellow&gt;%s&lt;reset&gt;: %d special exits kept, %d restored since the last map load.",
+      T.data.settings.keepMapExits and "on" or "off", n, #T.restoredList()))
+    echo("&lt;DimGrey&gt;It updates on every map load; a new map's changes win, only exits it drops are restored.")
+  end
+elseif cmd == "restored" then
+  local list = T.restoredList()
+  if #list == 0 then echo("Nothing restored from the map backup since the last map load.") return end
+  echo("Exits restored from the map backup (the current map doesn't have them):")
+  for _, b in ipairs(list) do
+    cecho(string.format("  &lt;yellow&gt;%s&lt;reset&gt;: %s -&gt; %s ", T.coreCommand(b.exit), T.roomLabel(b.from), T.roomLabel(b.to)))
+    cechoLink("&lt;red&gt;[remove]", string.format([[sym.travel.unrestore(%d, %q)]], b.from, b.exit),
+      "Remove from the map and the backup", true)
+    cecho("\n")
+  end
 elseif cmd == "apply" then
   T.reapply(false)
 else
@@ -320,6 +350,7 @@ sym.travel = sym.travel or {}
 local T = sym.travel
 
 T.file = getMudletHomeDir() .. "/nightstalker_travel.lua"
+T.backupFile = getMudletHomeDir() .. "/nightstalker_travel_mapbackup.lua"
 T.sent = T.sent or {}
 T.misroutes = T.misroutes or {}
 T.original = T.original or {}
@@ -334,7 +365,8 @@ local function defaults()
       failLimit = 4,       -- same special exit sent this often without moving = broken (0 = off)
       learnWindow = 120,   -- max seconds between a command and the room change it caused
       slowThreshold = 2,   -- trips slower than this get a walk delay so the mapper doesn't resend
-      hints = true,        -- point out unmapped exits from "You see exits leading ..."
+      hints = true,
+      keepMapExits = true, -- back up the map's special exits; restore any a new map drops        -- point out unmapped exits from "You see exits leading ..."
     },
     -- First match wins. "match" is plain text looked for in the exit's command.
     -- weight = false means "leave whatever the map has".
@@ -625,6 +657,8 @@ function T.reapply(quiet)
   T.purgeMovement()
   T.registerFerries()
   T.original = {}
+  T.restoreFromBackup()
+  T.captureBackup()
   T.applyLearned(quiet)
   T.applyBlocked()
   T.applyWeights(quiet)
@@ -647,6 +681,7 @@ function T.buildExit(cmd, elapsed)
 end
 
 function T.learn(p, quiet)
+  if p.replace then T.dropBackup(p.from, p.replace) end
   localOnly(function()
     if p.replace then removeSpecialExit(p.from, p.replace) end
     addSpecialExit(p.from, p.to, p.exit)
@@ -764,6 +799,127 @@ function T.addIgnore(cmd)
 end
 
 -- ---------------------------------------------------------------------------
+-- Map backup: keep every special exit any map has had; restore dropped ones
+-- ---------------------------------------------------------------------------
+T.backup = T.backup or {}
+T.restored = T.restored or {}
+
+local function backupKey(from, exit) return from .. "|" .. exit end
+
+function T.loadBackup()
+  T.backup = {}
+  if io.exists(T.backupFile) then table.load(T.backupFile, T.backup) end
+end
+
+function T.saveBackup() table.save(T.backupFile, T.backup) end
+
+-- exits the mapper adds for the session only (e.g. wings) aren't map data
+local function isTemporary(room, to, cmd)
+  local svc = mmp and mmp.crowdmapService
+  return (svc and svc.isTemporarySpecialExit and svc.isTemporarySpecialExit(room, to, cmd)) or false
+end
+
+-- exits this package already manages, or that must never come back
+local function managed(room, exit)
+  for _, l in ipairs(T.data.learned) do
+    if l.from == room and (l.exit == exit or l.replace == exit) then return true end
+  end
+  for _, b in ipairs(T.data.blocked) do
+    if b.from == room and b.exit == exit then return true end
+  end
+  return false
+end
+
+-- forget an exit for good: drop it (and any variant with the same command) from the backup
+function T.dropBackup(room, exit)
+  local core = T.coreCommand(exit):lower()
+  local changed = false
+  for key, b in pairs(T.backup) do
+    if b.from == room and (b.exit == exit or T.coreCommand(b.exit):lower() == core) then
+      T.backup[key] = nil
+      T.restored[key] = nil
+      changed = true
+    end
+  end
+  if changed then T.saveBackup() end
+end
+
+function T.captureBackup()
+  if not T.data.settings.keepMapExits then return 0 end
+  local fresh = next(T.backup) == nil
+  local added = 0
+  for id in pairs(getRooms() or {}) do
+    if id &gt; 0 then
+      for _, e in ipairs(T.specialExits(id)) do
+        if e.to and e.to &gt; 0 and not managed(id, e.cmd) and not isTemporary(id, e.to, e.cmd) then
+          local key = backupKey(id, e.cmd)
+          local b = T.backup[key]
+          if not b then
+            T.backup[key] = { from = id, to = e.to, exit = e.cmd }
+            added = added + 1
+          elseif b.to ~= e.to then
+            b.to = e.to   -- the map moved it on purpose: follow the map
+            added = added + 1
+          end
+        end
+      end
+    end
+  end
+  if added &gt; 0 then
+    T.saveBackup()
+    echo(string.format(fresh and "Backed up %d special exits from your map. If a future map drops any, they'll be restored."
+      or "Backed up %d new or changed special exits from your map.", added))
+  end
+  return added
+end
+
+-- put back exits that the current map no longer has at all (by command)
+function T.restoreFromBackup()
+  if not T.data.settings.keepMapExits then return 0 end
+  local count = 0
+  localOnly(function()
+    for key, b in pairs(T.backup) do
+      if roomExists(b.from) and roomExists(b.to) and not managed(b.from, b.exit) then
+        local core = T.coreCommand(b.exit):lower()
+        local present = false
+        for _, e in ipairs(T.specialExits(b.from)) do
+          if e.cmd == b.exit or T.coreCommand(e.cmd):lower() == core then present = true break end
+        end
+        if not present then
+          addSpecialExit(b.from, b.to, b.exit)
+          T.restored[key] = true
+          count = count + 1
+        end
+      end
+    end
+  end)
+  if count &gt; 0 then
+    clearPathCache()
+    echo(string.format("Restored %d special exit%s this map no longer has. &lt;DimGrey&gt;NTR RESTORED to review.",
+      count, count == 1 and "" or "s"))
+  end
+  return count
+end
+
+function T.restoredList()
+  local list = {}
+  for key in pairs(T.restored) do
+    local b = T.backup[key]
+    if b then list[#list + 1] = b end
+  end
+  table.sort(list, function(a, b) return a.from &lt; b.from end)
+  return list
+end
+
+-- remove a restored exit from the map and the backup
+function T.unrestore(room, exit)
+  localOnly(function() removeSpecialExit(room, exit) end)
+  T.dropBackup(room, exit)
+  clearPathCache()
+  echo(string.format("Removed &lt;yellow&gt;%s&lt;reset&gt; from %s and from the map backup.", T.coreCommand(exit), roomLabel(room)))
+end
+
+-- ---------------------------------------------------------------------------
 -- Broken exits: a speedwalk keeps sending an exit that doesn't work
 -- ---------------------------------------------------------------------------
 T.fail = T.fail or {}
@@ -811,7 +967,14 @@ function T.exitFailed(room, cmd, why)
   end
   T.fail = {}
   local idx = learnedIndex(room, e.cmd)
-  if idx then
+  local wasRestored = T.restored[backupKey(room, e.cmd)]
+  T.dropBackup(room, e.cmd)
+  if wasRestored then
+    echo(string.format("&lt;orange&gt;%s&lt;reset&gt; doesn't work from %s (%s). It was restored from the map backup; removing it.",
+      cmd, roomLabel(room), why))
+    localOnly(function() removeSpecialExit(room, e.cmd) end)
+    clearPathCache()
+  elseif idx then
     echo(string.format("&lt;orange&gt;%s&lt;reset&gt; doesn't work from %s (%s). Removing the learned exit.",
       cmd, roomLabel(room), why))
     T.forget(idx)
@@ -1028,6 +1191,7 @@ T.handlers = {
 }
 
 T.load()
+T.loadBackup()
 if gmcp and gmcp.Room and gmcp.Room.Info then
   T.room = tonumber(gmcp.Room.Info.num)
   if T.room and not T.isTransit(T.room) then T.anchor = T.room end
