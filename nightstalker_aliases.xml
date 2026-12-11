@@ -613,7 +613,7 @@ send('ship disembark')</script>
 			<command></command>
 			<packageName></packageName>
 			<regex></regex>
-			<AliasGroup isActive="no" isFolder="yes">
+			<AliasGroup isActive="yes" isFolder="yes">
 				<name>a-b.e.a.s.t.</name>
 				<script></script>
 				<command></command>
@@ -627,9 +627,6 @@ send('ship disembark')</script>
     sym.hunter.send('suit support')
   elseif canmend then
     checkSystems()
-  elseif not sym.hunter.flags.dualshot and not sym.hunter.flags.rails then
-    sym.hunter.send('mwp dualshot '..target..' hobble hobble')
-    send('assess '..target)
   elseif not sym.hunter.flags.routine and sym.hunter.flags.overclock and not sym.hunter.flags.hooknet then
     if tonumber(gmcp.Char.Vitals.bal) == 1 then
       sym.hunter.send('suit routine ' .. target .. ' pound pound pound')
@@ -638,6 +635,7 @@ send('ship disembark')</script>
       sym.hunter.send('suit pound ' .. target)    
       send('assess ' .. target)
     end
+
   elseif enemyEntangled then
     sym.hunter.send('suit pound '.. target)
     send('assess ' .. target)
@@ -1481,7 +1479,7 @@ end</script>
 					<regex>^dega$</regex>
 				</Alias>
 			</AliasGroup>
-			<AliasGroup isActive="yes" isFolder="yes">
+			<AliasGroup isActive="no" isFolder="yes">
 				<name>a-nanoseer</name>
 				<script></script>
 				<command></command>
@@ -1623,7 +1621,9 @@ tempTimer(24, [[sym.hunter.send('oblivion negation')]])</script>
 				<Alias isActive="yes" isFolder="no">
 					<name>mind damage route</name>
 					<script>  local target = sym.target
-  if not sym.hunter.flags.embraced and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 78 and not sym.hunter.flags.channeling then
+ if sym.hunter.flags.channeling then
+      sym.hunter.send('nano eyestrike')
+  elseif not sym.hunter.flags.embraced and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 78 then
     sym.hunter.send('void embrace')
   elseif canmend then
     checkSystems()
