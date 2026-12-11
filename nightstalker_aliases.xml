@@ -6,29 +6,29 @@
 	<AliasPackage>
 		<AliasGroup isActive="yes" isFolder="yes">
 			<name>utility</name>
-			<script />
-			<command />
-			<packageName />
-			<regex />
+			<script></script>
+			<command></command>
+			<packageName></packageName>
+			<regex></regex>
 			<Alias isActive="yes" isFolder="no">
 				<name>help me</name>
 				<script>send('crt Requesting assistance at '..gmcp.Room.Info.num..' in '..gmcp.Room.Info.area..'!')-- you wimp</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^helpme$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
 				<name>my location</name>
 				<script>send("crt I'm at \'"..gmcp.Room.Info.name.."\' vnum \'"..gmcp.Room.Info.num..'\' in ' ..gmcp.Room.Info.area..".")</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^myloc$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
 				<name>xenoScan</name>
 				<script>send("xenozoology scan "..matches[2])</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^xs (.+)</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -47,8 +47,8 @@ for i,v in pairs(color_table) do
       end
    end
 end</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>mcolors</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -56,8 +56,8 @@ end</script>
 				<script>sym.hunter.send('CLEARQUEUE')
 send ('wetwiring regenerate')
 </script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^wwr</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -79,8 +79,8 @@ elseif class == 'Fury' then
   sym.hunter.send('CLEARQUEUE')
   sym.hunter.send('kith flight'.. matches[2])
 end</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^fly(.+)$</regex>
 			</Alias>
 			<Alias isActive="no" isFolder="no">
@@ -102,29 +102,29 @@ end
 handlerId = registerAnonymousEventHandler("sysGetHttpDone", onHttpGetDone)
 
 getHTTP(url, header)</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^honors (\w+)$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
 				<name>armorcalc</name>
 				<script>sendAll('armor resistances', 'armor resistances inv')</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^armorcalc</regex>
 			</Alias>
 		</AliasGroup>
 		<AliasGroup isActive="yes" isFolder="yes">
 			<name>hunter</name>
-			<script />
-			<command />
-			<packageName />
-			<regex />
+			<script></script>
+			<command></command>
+			<packageName></packageName>
+			<regex></regex>
 			<Alias isActive="yes" isFolder="no">
 				<name>runner</name>
 				<script>sym.hunter.runner[matches[2]]()</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^hr (init|start|abort)$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -132,16 +132,16 @@ getHTTP(url, header)</script>
 				<script>local hunting = sym.checkmodule('Hunting')
 sym.hunter.system[hunting and 'stop' or 'start']()
 sym.echo('Hunting has been '..(hunting and 'disabled' or 'enabled')..'.')</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^ht$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
 				<name>set party size</name>
 				<script>sym.hunter.runner.config.party = tonumber(matches[2]) or #gmcp.Room.Players
 sym.echo('&lt;0,128,128&gt;Party Size: &lt;128,128,0&gt;' .. sym.hunter.runner.config.party .. '\n')</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^hps(?: (\d+))?$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -154,8 +154,8 @@ else
   sym.hunter.runner.config.calling = false
   sym.echo('Hunt calling: disabled')
 end</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^hcall (on|off)$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -170,8 +170,8 @@ send('st '..matches[2])
 if sym.hunter.runner.config.calling then
 send('crt Target: '..matches[2], false)
 end</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^t(?: (\w+))?$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -208,8 +208,8 @@ elseif class == 'Fury' then
   sym.hunter.send('CLEARQUEUE')
   sym.hunter.send('kith fever ' .. target)
 end</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^int$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -441,8 +441,8 @@ cechoLink(
   true
 )
 cecho("\n&lt;dark_orchid&gt;-------------------------------------------------------------------------")</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^wildernesslist$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -450,17 +450,17 @@ cecho("\n&lt;dark_orchid&gt;----------------------------------------------------
 				<script>sym.hunter.flags.channeling = false
 send('cq')
 send('info here')</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^reset$</regex>
 			</Alias>
 		</AliasGroup>
 		<AliasGroup isActive="yes" isFolder="yes">
 			<name>ships</name>
-			<script />
-			<command />
-			<packageName />
-			<regex />
+			<script></script>
+			<command></command>
+			<packageName></packageName>
+			<regex></regex>
 			<Alias isActive="yes" isFolder="no">
 				<name>launch ship</name>
 				<script>sym.space.boarded = true
@@ -468,8 +468,8 @@ sendAll("ship launch", 'ship module activate all', 'ship weapons')
 expandAlias("shipart")
 enableTimer("ships")
 sym.ui.mapper.switch('Space')</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^(say|ship) launch$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -479,15 +479,15 @@ sendAll("ship dock")
 disableTimer("ships")
 sym.ui.adj.right:hide()
 sym.ui.adj.left:hide()</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^ship dock$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
 				<name>cargoRecovery</name>
 				<script>sendAll('cargo recover n', 'cargo recover ne', 'cargo recover nw', 'cargo recover w', 'cargo recover sw', 'cargo recover s', 'cargo recover se', 'cargo recover e')</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^car$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -512,8 +512,8 @@ sendAll("artifact link efficient_skip_2 here", "artifact link efficient_skip_3 h
 
 
 --do this smarter someday</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^shipart</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -528,15 +528,15 @@ sendAll("artifact link efficient_skip_2 here", "artifact link efficient_skip_3 h
   'ship weapon autofire drainer ' .. target,
   'ship weapon autofire interdict ' .. target
 )</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^shipaf$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
 				<name>manual web</name>
 				<script>send('ship weapon fire webs '..sym.target)</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^web$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -548,8 +548,8 @@ sendAll("artifact link efficient_skip_2 here", "artifact link efficient_skip_3 h
   'ship weapons',
   'say reloading Kinetic'
 )</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^rlk$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -559,8 +559,8 @@ sendAll("artifact link efficient_skip_2 here", "artifact link efficient_skip_3 h
           'ship weapon ammo missiles thermal',
           'ship weapons',
           'say reloading Thermal')</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^rlt$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -570,8 +570,8 @@ sendAll("artifact link efficient_skip_2 here", "artifact link efficient_skip_3 h
           'ship weapon ammo missiles em',
           'ship weapons',
           'say reloading EM')</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^rle$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -581,8 +581,8 @@ sendAll("artifact link efficient_skip_2 here", "artifact link efficient_skip_3 h
           'ship weapon ammo missiles gravitic',
           'ship weapons',
           'say reloading Gravitic')</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^rlg$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -593,8 +593,8 @@ disableTimer("ships")
 sym.ui.adj.right:hide()
 sym.ui.adj.left:hide()
 sym.ui.mapper.switch('Space')</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^(ship|station) eva$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -602,23 +602,23 @@ sym.ui.mapper.switch('Space')</script>
 				<script>sym.ui.mapper.switch('Ground')
 sym.space.boarded = false
 send('ship disembark')</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^ship disembark</regex>
 			</Alias>
 		</AliasGroup>
 		<AliasGroup isActive="yes" isFolder="yes">
 			<name>pvp</name>
-			<script />
-			<command />
-			<packageName />
-			<regex />
+			<script></script>
+			<command></command>
+			<packageName></packageName>
+			<regex></regex>
 			<AliasGroup isActive="no" isFolder="yes">
 				<name>a-b.e.a.s.t.</name>
-				<script />
-				<command />
-				<packageName />
-				<regex />
+				<script></script>
+				<command></command>
+				<packageName></packageName>
+				<regex></regex>
 				<Alias isActive="yes" isFolder="no">
 					<name>beast muscular hinder</name>
 					<script>local target = sym.target
@@ -661,8 +661,8 @@ send('ship disembark')</script>
   sym.hunter.send('plasma flash '..target)
 end
 </script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^hinder</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -692,8 +692,8 @@ if not sym.hunter.flags.channeling then
 else
   sym.hunter.send('plasma sear ' .. target)
 end </script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^arms$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -743,15 +743,15 @@ else
   sym.hunter.send('plasma sear ' .. target)
   send('info here')
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^sund$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
 					<name>suit examine</name>
 					<script>send('suit examine '..sym.target)</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^hud$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -804,8 +804,8 @@ end</script>
     send('assess ' .. target)
     end
   end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^kill$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -840,8 +840,8 @@ end</script>
     sym.hunter.send('plasma burn '..target)
   end
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^fire$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -855,17 +855,17 @@ tempTimer(19, [[sym.hunter.send('suit watch')]])
 tempTimer(22, [[sym.hunter.send('nozzle narrow')]])
 --tempTimer(22.5, [[sym.hunter.send('')]])
 --tempTimer(24, [[sym.hunter.send('')]])</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^bdef$</regex>
 				</Alias>
 			</AliasGroup>
 			<AliasGroup isActive="no" isFolder="yes">
 				<name>a-scoundrel</name>
-				<script />
-				<command />
-				<packageName />
-				<regex />
+				<script></script>
+				<command></command>
+				<packageName></packageName>
+				<regex></regex>
 				<Alias isActive="yes" isFolder="no">
 					<name>mind</name>
 					<script>local target = sym.target
@@ -921,8 +921,8 @@ else
   sym.hunter.send('gun crackshot ' .. target)
   sym.hunter.send('assess ' .. target)
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^mind$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -970,8 +970,8 @@ else
     send('assess ' .. target)
    end
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^33</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1024,8 +1024,8 @@ elseif sym.hunter.flags.rapidfire and bullets &gt;= 1 then
 else
   sym.hunter.send('gun crackshot ' .. target)
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^sens</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1067,16 +1067,16 @@ end</script>
 --    sym.hunter.send('guile haymaker '..target)
     end
   end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^kill$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
 					<name>piercer</name>
 					<script>send("trigger shrapnel piercer")
 send("multibomb shrapnel piercer")</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^ppp</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1088,16 +1088,16 @@ if bullets &gt; 0 and not sym.pvp.flags.trip then
 else
   sym.hunter.send('fling sleeper')
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^gg$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
 					<name>haymaker</name>
 					<script>send('guile haymaker')
 send('assess ' .. target)</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^aa$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1152,8 +1152,8 @@ send('assess ' .. target)</script>
         windupcheck = 0
       end
     end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^he$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1168,8 +1168,8 @@ else
   send('switch impairing encroachment')
   sym.hunter.send('gun pointblank ' .. target)
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^ee$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1177,8 +1177,8 @@ end</script>
 					<script>if sym.ui.roomitems[1].id ~= nil then
 send('guile facesmash ' ..sym.target..' ' ..sym.ui.roomitems[1].id)
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^fs$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1219,8 +1219,8 @@ else
     windupcheck = 0
   end
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^ff$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1267,8 +1267,8 @@ local bullets = tonumber(gmcp.Char.Vitals.bl)
     sym.hunter.send('gun crackshot '..target)
     windupcheck = 0
  end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^hinder$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1295,17 +1295,17 @@ local bullets = tonumber(gmcp.Char.Vitals.bl)
     sym.hunter.send('gun outgunned')
     end
   end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^aoe$</regex>
 				</Alias>
 			</AliasGroup>
 			<AliasGroup isActive="no" isFolder="yes">
 				<name>a-engineer</name>
-				<script />
-				<command />
-				<packageName />
-				<regex />
+				<script></script>
+				<command></command>
+				<packageName></packageName>
+				<regex></regex>
 				<Alias isActive="yes" isFolder="no">
 					<name>heartbreaker route</name>
 					<script>local target = sym.target
@@ -1353,8 +1353,8 @@ else
   sym.hunter.send('gadget shock ' .. target)
   sym.hunter.send('assess ' .. target)
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^heart</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1389,8 +1389,8 @@ else
   sym.hunter.send('gadget shock ' .. target)
   send('info here')
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^junk$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1433,8 +1433,8 @@ for roomID, _ in pairs(roomsInRadius) do
     highlightRoom(roomID, 100, 100, 0, 100, 0, 150, 1, 255, 255)
   end
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^hlqpc(o)?$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1462,45 +1462,47 @@ end</script>
       sym.hunter.send('bot disrupt '..target)
     end
   end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^kill</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
 					<name>turret focus</name>
 					<script>send('turret focus ' .. sym.target)</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^focus</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
 					<name>testing degauss</name>
 					<script>sym.hunter.send('operate degauss '..sym.target..' turret')</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^dega$</regex>
 				</Alias>
 			</AliasGroup>
 			<AliasGroup isActive="yes" isFolder="yes">
 				<name>a-nanoseer</name>
-				<script />
-				<command />
-				<packageName />
-				<regex />
+				<script></script>
+				<command></command>
+				<packageName></packageName>
+				<regex></regex>
 				<Alias isActive="yes" isFolder="no">
 					<name>frenzy</name>
 					<script>if tonumber(gmcp.Char.Vitals.sa) &gt;= 350 and not sym.hunter.flags.frenzy and not sym.hunter.flags.frenzyCD then
   send('oblivion frenzy')
  end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^frenzy$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
 					<name>mind route</name>
 					<script>local target = sym.target
-if not sym.hunter.flags.embraced and
-  ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 80 and not sym.hunter.flags.channeling then
+ if sym.hunter.flags.channeling then
+      sym.hunter.send('nano eyestrike')
+elseif not sym.hunter.flags.embraced and
+  ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 80 then
   sym.hunter.send('void embrace')
 elseif canmend then
   checkSystems()
@@ -1538,8 +1540,8 @@ else
   sym.hunter.send('eyestrike')
   end
   </script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^mind$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1565,8 +1567,8 @@ else
    sym.hunter.send('oblivion negation')
    echo('DEFUP COMPLETE - DONT FORGET PROGENITOR')
    end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^nanodefup</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1574,7 +1576,7 @@ else
 					<script>    local target = sym.target
  if sym.hunter.flags.channeling then
       sym.hunter.send('nano eyestrike')
-  elseif not sym.hunter.flags.embraced and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 78 and not sym.hunter.flags.channeling then
+  elseif not sym.hunter.flags.embraced and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 78 then
     sym.hunter.send('void embrace')
   elseif sym.freeze.readyToShatter() then
     sym.hunter.send('void shatter '..target)
@@ -1599,8 +1601,8 @@ else
     sym.hunter.send('eyestrike')
     send('info here')
   end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^free$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1608,14 +1610,14 @@ else
 					<script>sym.hunter.send('oblivion channel architect')
 tempTimer(3, [[sym.hunter.send('nano miniaturization')]])
 tempTimer(7, [[sym.hunter.send('nano protect')]])
---tempTimer(11, [[sym.hunter.send('nano rush')]])
+tempTimer(11, [[sym.hunter.send('nano rush')]])
 --tempTimer(14.5, [[sym.hunter.send('nano alertness')]])
 tempTimer(18, [[sym.hunter.send('oblivion swap progenitor')]])
 tempTimer(18, [[sym.hunter.send('oblivion affinity conqueror')]])
 tempTimer(21.5, [[sym.hunter.send('oblivion affinity traveller')]])
 tempTimer(24, [[sym.hunter.send('oblivion negation')]])</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^ndef$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1647,8 +1649,8 @@ tempTimer(24, [[sym.hunter.send('oblivion negation')]])</script>
     sym.hunter.send('freeze')
     send('info here')
   end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^swarm$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1668,15 +1670,15 @@ tempTimer(24, [[sym.hunter.send('oblivion negation')]])</script>
         expandAlias('frenzy')
         sym.hunter.send('void freeze ' .. target)
       end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^limbs$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
 					<name>nano analyze</name>
 					<script>send('nano analyze '..sym.target)</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^hud$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1693,17 +1695,17 @@ else
   expandAlias('frenzy')
   sym.hunter.send('void freeze ' .. target)
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^kill</regex>
 				</Alias>
 			</AliasGroup>
 			<AliasGroup isActive="no" isFolder="yes">
 				<name>a-fury</name>
-				<script />
-				<command />
-				<packageName />
-				<regex />
+				<script></script>
+				<command></command>
+				<packageName></packageName>
+				<regex></regex>
 				<Alias isActive="yes" isFolder="no">
 					<name>bleed1</name>
 					<script>  local target = sym.target
@@ -1758,8 +1760,8 @@ else
   sym.hunter.send("fever")
   send('info here')
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^bl1</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1816,8 +1818,8 @@ else
   sym.hunter.send("fever")
   send('info here')
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^bl3</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1887,8 +1889,8 @@ else
   sym.hunter.send("fever")
   send('info here')
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^bl2</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -1954,8 +1956,8 @@ else
   sym.hunter.send("fever")
   send('info here')
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^ml1$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -2017,8 +2019,8 @@ else
   sym.hunter.send("fever")
   send('info here')
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^ml2$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -2080,17 +2082,17 @@ else
   sym.hunter.send("fever")
   send('info here')
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^hr$</regex>
 				</Alias>
 			</AliasGroup>
 			<AliasGroup isActive="yes" isFolder="yes">
 				<name>cover</name>
-				<script />
-				<command />
-				<packageName />
-				<regex />
+				<script></script>
+				<command></command>
+				<packageName></packageName>
+				<regex></regex>
 				<Alias isActive="yes" isFolder="no">
 					<name>take cover</name>
 					<script>if next(coverProps) ~= nil and not incover then
@@ -2103,8 +2105,8 @@ cecho('&lt;yellow&gt;We are tucked in nice and tight in our cover already, frien
 else
 cecho('&lt;yellow&gt;I don\'t think there is cover here, my friend!!!')
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^cover$</regex>
 				</Alias>
 			</AliasGroup>
@@ -2112,16 +2114,16 @@ end</script>
 		<Alias isActive="yes" isFolder="no">
 			<name>reload ui</name>
 			<script>resetProfile()</script>
-			<command />
-			<packageName />
+			<command></command>
+			<packageName></packageName>
 			<regex>^reloadui$</regex>
 		</Alias>
 		<AliasGroup isActive="yes" isFolder="yes">
 			<name>hacking</name>
-			<script />
-			<command />
-			<packageName />
-			<regex />
+			<script></script>
+			<command></command>
+			<packageName></packageName>
+			<regex></regex>
 			<Alias isActive="yes" isFolder="no">
 				<name>infect</name>
 				<script>if not sym.hacker.overwrite then
@@ -2143,15 +2145,15 @@ else
   send('infect ' .. sym.target)
 end
 </script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^infect$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
 				<name>unlock</name>
 				<script>send('unlock ' ..sym.hacker.password)</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^unlock$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -2184,30 +2186,30 @@ local function terminalsLevel() showTerminals("hackingLevel") end
 
 cechoLink("\n&lt;white&gt;Sort terminals by &lt;orange&gt;area &lt;white&gt;- ", function(choice) terminalsArea() end, 'See what\'s in your general area', true)
 cechoLink("Sort terminals by &lt;green&gt;level.", function(choice) terminalsLevel() end, 'See a list by level.', true)</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^terminals$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
 				<name>broker</name>
 				<script>sym.ui.broker:toggle()</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^brokers$</regex>
 			</Alias>
 		</AliasGroup>
 		<AliasGroup isActive="yes" isFolder="yes">
 			<name>SPT</name>
-			<script />
-			<command />
-			<packageName />
-			<regex />
+			<script></script>
+			<command></command>
+			<packageName></packageName>
+			<regex></regex>
 			<Alias isActive="yes" isFolder="no">
 				<name>Install Tracker</name>
 				<script>--Install / reset the tracker.
 spt_install()</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^sptinstall$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -2220,8 +2222,8 @@ else
 	enableTrigger("SPT Qwho")
 	send("qwho", false)
 end</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^qwp$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
@@ -2234,24 +2236,24 @@ else
 	enableTrigger("SPT Qwho")
 	send("bounty hunters",false)
 end</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^qwb$</regex>
 			</Alias>
 			<Alias isActive="yes" isFolder="no">
 				<name>Update Highlights</name>
 				<script>spt_loadHighlights()
 send("qw")</script>
-				<command />
-				<packageName />
+				<command></command>
+				<packageName></packageName>
 				<regex>^qw$</regex>
 			</Alias>
 			<AliasGroup isActive="yes" isFolder="yes">
 				<name>Configs</name>
-				<script />
-				<command />
-				<packageName />
-				<regex />
+				<script></script>
+				<command></command>
+				<packageName></packageName>
+				<regex></regex>
 				<Alias isActive="yes" isFolder="no">
 					<name>Toggle Highlighting</name>
 					<script>if spt.highlightNames then
@@ -2265,8 +2267,8 @@ else
 	spt_loadHighlights()
 	spt_echo("Enabled name highlighting.")
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^spt hl$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -2293,8 +2295,8 @@ if faction ~= "" then
 		spt_echo("That is not a valid colour to choose from.")
 	end
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^sptc (\w+) (\w+)$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -2316,17 +2318,17 @@ cecho("\n &lt;"..spt.highlighting.Rogue.."&gt;Rogues &lt;white&gt; will be highl
 cecho("\n &lt;white&gt;Those &lt;"..spt.highlighting.Hidden.."&gt;Hidden &lt;white&gt; will be highlighted in &lt;"..spt.highlighting.Hidden.."&gt;"..spt.highlighting.Hidden.."&lt;white&gt;.")
 
 send(" ")</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^spt show$</regex>
 				</Alias>
 			</AliasGroup>
 			<AliasGroup isActive="yes" isFolder="yes">
 				<name>Actions</name>
-				<script />
-				<command />
-				<packageName />
-				<regex />
+				<script></script>
+				<command></command>
+				<packageName></packageName>
+				<regex></regex>
 				<Alias isActive="yes" isFolder="no">
 					<name>Honours Person</name>
 					<script>local ignore = {
@@ -2341,8 +2343,8 @@ if not table.contains(ignore, matches[2]:lower()) then
 else
   send(matches[1])
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^honou?rs? (\w+)$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -2368,8 +2370,8 @@ else
 	cecho("\n ")
 	send(" ",false)
 end	</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^whois (\w+)$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -2462,8 +2464,8 @@ cecho("\n&lt;white&gt; [&lt;"..spt.highlighting.Song.."&gt;Song&lt;white&gt;]   
 cecho("\n&lt;white&gt; [&lt;"..spt.highlighting.Rogue.."&gt;Rogues&lt;white&gt;]      - "..#rogue.." &lt;"..spt.highlighting.Rogue.."&gt;players tracked")
 cecho("\n\n&lt;DimGrey&gt;Total: &lt;white&gt;"..totalp)
 send(" ")</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^spt stats$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -2496,8 +2498,8 @@ spt_echo("Showing members of &lt;"..c.."&gt;"..race.." &lt;LightSkyBlue&gt;race.
 cecho("\n&lt;DimGrey&gt;"..table.concat(names, ", "))
 cecho("\n\n&lt;DimGrey&gt;Total: &lt;white&gt;"..totalp)
 send(" ")</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^spt race (Amaian|amaian|Decheeran|decheeran|Elgan|elgan|Human|human|Jin|jin|Krona|krona|Nath-el|nath-el|Nusriza|nusriza|Ry'nari|ry'nari|Shen|shen|Tukkav|tukkav|W'hoorn|w'hoorn|Bushraki|bushraki|Belaul|belaul)$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -2524,8 +2526,8 @@ spt_echo("Showing members of &lt;"..c.."&gt;"..class.." &lt;LightSkyBlue&gt;clas
 cecho("\n&lt;DimGrey&gt;"..table.concat(names, ", "))
 cecho("\n\n&lt;DimGrey&gt;Total: &lt;white&gt;"..totalp)
 send(" ")</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^spt class (Beast|beast|B.E.A.S.T.|Engineer|engineer|Fury|fury|Nanoseer|nanoseer|Scoundrel|scoundrel)$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -2604,8 +2606,8 @@ else
   cecho("\n\n&lt;DimGrey&gt;Total: &lt;white&gt;"..totalp)
   send(" ")
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^spt faction (all|celestine|Celestine|Scatterhome|scatterhome|Song|song|Rogue|rogue|Hidden|hidden)$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -2630,8 +2632,8 @@ for k, v in pairs(names) do
 end
 cecho("\n\n&lt;DimGrey&gt;Total: &lt;white&gt;"..totalp)
 send(" ")</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^spt lawless$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -2656,8 +2658,8 @@ for k, v in pairs(names) do
 end
 cecho("\n\n&lt;DimGrey&gt;Total: &lt;white&gt;"..totalp)
 send(" ")</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^spt bounty hunters$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -2667,8 +2669,8 @@ send(" ")</script>
 spt_echo("Auto honouring everyone currently tracked!\n")
 spt_echo("This is going to be spammy!")
 spt_honorsTablePopulate()</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^spt ah$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -2686,8 +2688,8 @@ table.sort(remove)
 spt_echo("Removed a total of &lt;green&gt;"..#remove.."&lt;LightSkyBlue&gt; unranked people from the database:\n - "..table.concat(remove, ", ")..".")
 send(" ")
 </script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^spt remove$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
@@ -2710,8 +2712,8 @@ else
   end
   spt_echo("Update complete. Total of "..count.." people have been re-checked.\n")
 end</script>
-					<command />
-					<packageName />
+					<command></command>
+					<packageName></packageName>
 					<regex>^spt redo( online)?$</regex>
 				</Alias>
 			</AliasGroup>
@@ -2735,6 +2737,6 @@ end</script>
 	<ScriptPackage />
 	<KeyPackage />
 	<HelpPackage>
-		<helpURL />
+		<helpURL></helpURL>
 	</HelpPackage>
 </MudletPackage>
