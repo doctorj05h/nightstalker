@@ -8320,10 +8320,10 @@ desc = matches[2]
 if target == matches[2] then
 deleteLine()
 cecho('\n ')
-cecho("\n &lt;ansi_226&gt;B.E.A.S.T. HUD: &lt;yellow&gt;TARGET &lt;red&gt;VACATED "..matches[3])
+cecho("\n&lt;gold&gt;\(&lt;ansi_229&gt;Radar&lt;gold&gt;\)&lt;white&gt;: &lt;yellow&gt;TARGET &lt;red&gt;VACATED "..matches[3])
 cecho('\n ')
 else
-cecho("\n &lt;ansi_226&gt;B.E.A.S.T. HUD: &lt;white&gt;"..matches[2].." &lt;red&gt;VACATED "..matches[3])
+cecho("\n&lt;gold&gt;\(&lt;ansi_229&gt;Radar&lt;gold&gt;\)&lt;white&gt;: &lt;white&gt;"..matches[2].." &lt;red&gt;VACATED "..matches[3])
 end</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>
@@ -8358,7 +8358,7 @@ else
     cecho("\n&lt;gold&gt;\(&lt;ansi_229&gt;Radar&lt;gold&gt;\)&lt;white&gt;: " .. matches[2] .. "&lt;yellow&gt; " .. matches[3])
   else
     deleteLine()
-    cecho("\n&lt;gold&gt;\(&lt;ansi_229&gt;Radar&lt;gold&gt;\)&lt;white&gt;: " .. matches[2] .. " &lt;red&gt;" .. matches[3])
+    cecho("\n&lt;gold&gt;\(&lt;ansi_229&gt;Radar&lt;gold&gt;\)&lt;white&gt;: " .. matches[2] .. " &lt;orange&gt;" .. matches[3])
   end
 end</script>
 					<triggerType>0</triggerType>
