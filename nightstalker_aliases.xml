@@ -207,6 +207,9 @@ elseif class == 'Scoundrel' then
 elseif class == 'Fury' then
   sym.hunter.send('CLEARQUEUE')
   sym.hunter.send('kith fever ' .. target)
+elseif class == 'Mycelist' then
+  sym.hunter.send('CLEARQUEUE')
+  sym.hunter.send('symbiote sledge ' .. target)
 end</script>
 				<command></command>
 				<packageName></packageName>
@@ -233,7 +236,7 @@ cechoLink(
   "Path track to v260.",
   true
 )
-cecho("\nThe Greenwilds                   - ")
+cecho("\nThe Greenwilds, Atria            - ")
 cechoLink(
   "&lt;white&gt; (v&lt;u&gt;4278&lt;/u&gt;)",
   function()
@@ -697,45 +700,81 @@ end </script>
 				<Alias isActive="yes" isFolder="no">
 					<name>musc sunder rush</name>
 					<script>local target = sym.target
-if not sym.hunter.flags.channeling then
-  if mmp.defs.current["Sharpened wristblade"] then
-    send('mwp serrate')
-  elseif not mmp.defs.current["Serrated wristblade"] then
-    send('mwp serrate')
-  end
-  if not sym.hunter.flags.support and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
-    sym.hunter.send('suit support')
-    send('assess ' .. target)
+local flags = sym.hunter.flags
+local vitals = gmcp.Char.Vitals
+local balanced = tonumber(vitals.bal) == 1
+
+local function attack(cmd)
+  sym.hunter.send(cmd)
+  send('assess ' .. target)
+end
+
+-- damage dealt so far, in percent (the tracker counts down from 10000 and can't see the target mending)
+local subs = sym.pvp.flags.enemysubsystems or {}
+local musc = math.min(100, (10000 - (subs.muscular or 10000)) / 100)
+local int = math.min(100, (10000 - (subs.internal or 10000)) / 100)
+local total = musc + int
+
+-- one-time setup: notice a failed sunder, or a missing minigun
+if not sym.hunter.sundwatch then
+  sym.hunter.sundwatch = {
+    tempTrigger('You: Suit Sunder Fail', function() sym.hunter.flags.sunderfail = sym.hunter.flags.sundertotal end),
+    tempTrigger('You can not use that ability against mobs at this time.', function() sym.hunter.flags.sunderfail = 999 end),
+    tempTrigger('You need to mount a minigun', function() sym.hunter.flags.nominigun = true end),
+  }
+end
+-- forget the failure on a fresh target
+if total == 0 then flags.sunderfail = nil end
+-- after a failed sunder, deal another 20% before trying again
+local sunderready = musc &gt;= 50 and total &gt;= 100 and (not flags.sunderfail or total &gt;= flags.sunderfail + 20)
+
+if not flags.channeling then
+  if entangled then
+    send('plasma disentangle ' .. gmcp.Char.Status.name)
+  elseif sunderready then
+    flags.sundertotal = total
+    attack('suit sunder ' .. target)
+  elseif not flags.support and ((vitals.hp / vitals.maxhp) * 100) &lt; 75 then
+    attack('suit support')
   elseif canmend then
     checkSystems()
-  elseif entangled then
-    send('plasma disentangle ' .. gmcp.Char.Status.name)
-  elseif not sym.hunter.flags.dualshot then
-    sym.hunter.send('mwp dualshot ' .. target)
-    send('assess ' .. target)
-  elseif sym.hunter.flags.dualshot and not sym.hunter.flags.combust then
-    sym.hunter.send('plasma combust '..target)
-    send('assess '..target)
-  elseif not sym.hunter.flags.routine and sym.hunter.flags.overclock and not sym.hunter.flags.hooknet then
-    if tonumber(gmcp.Char.Vitals.bal) == 1 then
+  elseif not mmp.defs.current["Sharpened wristblade"] then
+    send('mwp sharpen')
+  -- opener: three pounds and a follow-up, all inside one hooknet
+  elseif not flags.routine and flags.overclock and not flags.hooknet then
+    if balanced then
+      if vitals.mwp and vitals.mwp:sub(2, 2) == 'm' then
+        if flags.hotswap then
+          sym.hunter.send('mwp switch netlauncher')
+          return
+        end
+        sym.hunter.send('suit swap netlauncher')
+        flags.hotswap = true
+      end
       sym.hunter.send('suit routine ' .. target .. ' pound pound pound')
       sym.hunter.send('suit overclock')
       sym.hunter.send('mwp hooknet ' .. target)
-      sym.hunter.send('suit pound ' .. target)    
-      send('assess ' .. target)
+      attack('suit pound ' .. target)
     end
   elseif enemyEntangled then
-    sym.hunter.send('suit pound '.. target)
-    send('assess ' .. target)
---  elseif not sym.hunter.flags.discharge then
---    sym.hunter.send('suit discharge ' .. target)
---    send('assess ' .. target)
-  elseif not sym.hunter.flags.routine then
-    sym.hunter.send('suit routine ' .. target .. ' armvice legclamp legclamp')
-    send('assess ' .. target)
+    attack('suit pound ' .. target)
+  elseif not flags.dualshot and not flags.rails then
+    attack('mwp dualshot ' .. target .. ' railshot railshot')
+  -- hits everyone in the room who isn't an ally
+  elseif not flags.discharge then
+    attack('suit discharge')
+  elseif musc &gt;= 30 and not flags.combust and tonumber(vitals.pl) &gt;= 150 then
+    attack('plasma combust ' .. target)
+  elseif not flags.routine then
+    attack('suit routine ' .. target .. ' armvice legclamp legclamp')
+  -- internal is done, only muscular is missing
+  elseif musc &lt; 50 and int &gt;= 50 then
+    attack('suit armvice ' .. target)
+  -- from here spoolup deals more internal than twist
+  elseif musc &gt;= 45 and not flags.nominigun then
+    attack('mwp spoolup ' .. target)
   else
-    sym.hunter.send('mwp twist ' .. target)
-    send('assess ' .. target)
+    attack('mwp twist ' .. target)
   end
 else
   sym.hunter.send('plasma sear ' .. target)
@@ -2085,6 +2124,258 @@ end</script>
 					<command></command>
 					<packageName></packageName>
 					<regex>^hr$</regex>
+				</Alias>
+			</AliasGroup>
+			<AliasGroup isActive="no" isFolder="yes">
+				<name>a-mycelist</name>
+				<script></script>
+				<command></command>
+				<packageName></packageName>
+				<regex></regex>
+				<Alias isActive="yes" isFolder="no">
+					<name>bloom route</name>
+					<script>-- Fruit kill: 14 Fruit, then Bloom. Needs no subsystem damage, so mending doesn't stop it
+local target = sym.target
+-- if we are off balance the command waits in the queue, so Fruit can rot before it lands
+local wait = tonumber(gmcp.Char.Vitals.bal) == 1 and 0.5 or 3.5
+if sym.mycelist.disabled.bloom or sym.mycelist.disabled.fruiting then
+  sym.echo('Bloom and Fruiting are still switched off. Once they are enabled in game, remove them from sym.mycelist.disabled in the "mycelist logic" script.')
+elseif not sym.hunter.flags.channeling then
+  if sym.mycelist.fruit(wait) &gt;= 14 and sym.mycelist.can('bloom') then
+    sym.hunter.send('infection bloom ' .. target)
+  elseif not sym.hunter.flags.sporecloak and sym.mycelist.can('sporecloak') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 50 then
+    sym.hunter.send('symbiote sporecloak')
+  elseif not sym.hunter.flags.regrowth and sym.mycelist.can('regrowth') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
+    sym.hunter.send('symbiote regrowth')
+  elseif canmend then
+    checkSystems()
+  elseif not sym.hunter.flags.slowed and sym.mycelist.can('slacken') then
+    sym.hunter.send('infection slacken ' .. target)
+    send('assess ' .. target)
+  -- fester first, so decompose has an internal affliction to feed on
+  elseif sym.hunter.flags.festered and sym.mycelist.can('decompose') then
+    sym.hunter.send('infection decompose ' .. target)
+    send('assess ' .. target)
+  elseif sym.mycelist.can('fester') then
+    sym.hunter.send('infection fester ' .. target)
+    send('assess ' .. target)
+  elseif sym.mycelist.can('germinate') then
+    sym.hunter.send('infection germinate ' .. target)
+    send('assess ' .. target)
+  else
+    sym.hunter.send('cultivation lash ' .. target)
+    send('assess ' .. target)
+  end
+else
+  sym.hunter.send('symbiote sledge ' .. target)
+  send('info here')
+end</script>
+					<command></command>
+					<packageName></packageName>
+					<regex>^bloom$</regex>
+				</Alias>
+				<Alias isActive="yes" isFolder="no">
+					<name>colonize route</name>
+					<script>-- Colony kill: 100% colony, with 40% damage to both internal and wetwiring
+local target = sym.target
+local colony = sym.mycelist.colony
+local internal = sym.mycelist.damage('internal')
+local wetwiring = sym.mycelist.damage('wetwiring')
+local ready = colony &gt;= 100 and internal &gt;= 40 and wetwiring &gt;= 40
+if not sym.hunter.flags.channeling then
+  -- assay corrects the damage count first, a failed colonize costs 4 seconds
+  if ready and sym.mycelist.can('colonize') and not sym.hunter.flags.assayed then
+    sym.hunter.send('cultivation assay ' .. target)
+  elseif ready and sym.mycelist.can('colonize') then
+    sym.hunter.send('cultivation colonize ' .. target)
+  elseif not sym.hunter.flags.sporecloak and sym.mycelist.can('sporecloak') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 50 then
+    sym.hunter.send('symbiote sporecloak')
+  elseif not sym.hunter.flags.regrowth and sym.mycelist.can('regrowth') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
+    sym.hunter.send('symbiote regrowth')
+  elseif canmend then
+    checkSystems()
+  -- slow down their healing
+  elseif not sym.hunter.flags.clog and wetwiring &gt;= 10 and sym.mycelist.can('clog') then
+    sym.hunter.send('cultivation clog ' .. target)
+  elseif not sym.hunter.flags.rotsignalCD and colony &gt;= 50 and sym.mycelist.can('rotsignal') then
+    sym.hunter.send('cultivation rotsignal ' .. target)
+  -- any inoculate affliction makes lash hit wetwiring harder
+  elseif not sym.hunter.flags.infected and sym.mycelist.can('inoculate') then
+    sym.hunter.send('infection inoculate ' .. target)
+    send('assess ' .. target)
+  -- wetwiring
+  elseif wetwiring &gt;= 25 and wetwiring &lt; 35 and sym.mycelist.stacks('vulnerable') &lt; 2 and sym.mycelist.can('corrode') then
+    sym.hunter.send('cultivation corrode ' .. target)
+    send('assess ' .. target)
+  elseif wetwiring &lt; 40 then
+    sym.hunter.send('cultivation lash ' .. target)
+    send('assess ' .. target)
+  -- internal
+  elseif internal &lt; 40 and colony &gt;= 75 and not sym.hunter.flags.bleeding and sym.mycelist.can('germinate') then
+    sym.hunter.send('infection germinate ' .. target)
+    send('assess ' .. target)
+  elseif internal &gt;= 25 and internal &lt; 40 and sym.mycelist.stacks('trauma') &lt; 3 and sym.mycelist.can('mycotoxin') then
+    sym.hunter.send('infection mycotoxin ' .. target)
+    send('assess ' .. target)
+  elseif internal &lt; 40 and sym.mycelist.can('fester') then
+    sym.hunter.send('infection fester ' .. target)
+    send('assess ' .. target)
+  elseif internal &lt; 40 and sym.mycelist.can('inoculate') then
+    sym.hunter.send('infection inoculate ' .. target)
+    send('assess ' .. target)
+  -- colony
+  elseif colony &lt; 100 and sym.mycelist.can('seed') then
+    sym.hunter.send('cultivation seed ' .. target)
+    send('assess ' .. target)
+  -- while colonize is switched off, spend the full colony on damage instead
+  elseif sym.mycelist.disabled.colonize and sym.mycelist.can('rotthrough') then
+    sym.hunter.send('infection rotthrough ' .. target)
+    send('assess ' .. target)
+  elseif not sym.hunter.flags.bleeding and sym.mycelist.can('germinate') then
+    sym.hunter.send('infection germinate ' .. target)
+    send('assess ' .. target)
+  else
+    sym.hunter.send('cultivation lash ' .. target)
+    send('assess ' .. target)
+  end
+else
+  sym.hunter.send('symbiote sledge ' .. target)
+  send('info here')
+end</script>
+					<command></command>
+					<packageName></packageName>
+					<regex>^colony$</regex>
+				</Alias>
+				<Alias isActive="yes" isFolder="no">
+					<name>health damage</name>
+					<script>-- straight health damage, every ability here is already enabled
+local target = sym.target
+local colony = sym.mycelist.colony
+if not sym.hunter.flags.channeling then
+  if not sym.hunter.flags.sporecloak and sym.mycelist.can('sporecloak') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 50 then
+    sym.hunter.send('symbiote sporecloak')
+  elseif not sym.hunter.flags.regrowth and sym.mycelist.can('regrowth') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
+    sym.hunter.send('symbiote regrowth')
+  elseif canmend then
+    checkSystems()
+  -- three stacks of bleeding at 75% colony
+  elseif colony &gt;= 75 and not sym.hunter.flags.bleeding and sym.mycelist.can('germinate') then
+    sym.hunter.send('infection germinate ' .. target)
+    send('assess ' .. target)
+  -- a full colony can't grow, so spend 30 points
+  elseif colony &gt;= 100 and sym.mycelist.can('uproot') then
+    sym.hunter.send('cultivation uproot ' .. target)
+    send('assess ' .. target)
+  elseif not sym.hunter.flags.infected and sym.mycelist.can('inoculate') then
+    sym.hunter.send('infection inoculate ' .. target)
+    send('assess ' .. target)
+  else
+    sym.hunter.send('cultivation lash ' .. target)
+    send('assess ' .. target)
+  end
+else
+  sym.hunter.send('symbiote sledge ' .. target)
+  send('info here')
+end</script>
+					<command></command>
+					<packageName></packageName>
+					<regex>^kill$</regex>
+				</Alias>
+				<Alias isActive="yes" isFolder="no">
+					<name>hinder</name>
+					<script>-- keep them here and slow them down
+local target = sym.target
+if not sym.hunter.flags.channeling then
+  if not sym.hunter.flags.sporecloak and sym.mycelist.can('sporecloak') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 50 then
+    sym.hunter.send('symbiote sporecloak')
+  elseif not sym.hunter.flags.regrowth and sym.mycelist.can('regrowth') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
+    sym.hunter.send('symbiote regrowth')
+  elseif canmend then
+    checkSystems()
+  elseif not sym.hunter.flags.hypnotise and sym.mycelist.can('hypnotise') then
+    sym.hunter.send('infection hypnotise')
+  elseif not sym.hunter.flags.taproot and sym.mycelist.can('taproot') then
+    sym.hunter.send('cultivation taproot ' .. target)
+  elseif not sym.hunter.flags.snare and sym.mycelist.can('snare') then
+    sym.hunter.send('cultivation snare ' .. target)
+    send('assess ' .. target)
+  elseif not sym.hunter.flags.slowed and sym.mycelist.can('slacken') then
+    sym.hunter.send('infection slacken ' .. target)
+    send('assess ' .. target)
+-- foxfire disorients your allies too
+--  elseif not sym.hunter.flags.foxfire and sym.mycelist.can('foxfire') then
+--    sym.hunter.send('symbiote foxfire')
+  elseif sym.mycelist.can('rootlash') then
+    sym.hunter.send('cultivation rootlash ' .. target)
+    send('assess ' .. target)
+  elseif sym.mycelist.can('inoculate') then
+    sym.hunter.send('infection inoculate ' .. target)
+    send('assess ' .. target)
+  else
+    sym.hunter.send('cultivation lash ' .. target)
+    send('assess ' .. target)
+  end
+else
+  sym.hunter.send('symbiote sledge ' .. target)
+  send('info here')
+end</script>
+					<command></command>
+					<packageName></packageName>
+					<regex>^hinder$</regex>
+				</Alias>
+				<Alias isActive="yes" isFolder="no">
+					<name>spread colony</name>
+					<script>-- group fights: grow a colony on everyone
+local target = sym.target
+if not sym.hunter.flags.channeling then
+  if not sym.hunter.flags.sporecloak and sym.mycelist.can('sporecloak') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 50 then
+    sym.hunter.send('symbiote sporecloak')
+  elseif not sym.hunter.flags.regrowth and sym.mycelist.can('regrowth') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
+    sym.hunter.send('symbiote regrowth')
+  elseif canmend then
+    checkSystems()
+  elseif sym.mycelist.colony &gt;= 75 and not sym.hunter.flags.contagion and sym.mycelist.can('contagion') then
+    sym.hunter.send('infection contagion ' .. target)
+  elseif sym.mycelist.can('puffball') then
+    sym.hunter.send('infection puffball')
+-- sporeburst hits your allies too
+--  elseif not sym.hunter.flags.sporeburst and sym.mycelist.can('sporeburst') then
+--    sym.hunter.send('infection sporeburst')
+  elseif sym.mycelist.colony &lt; 75 and sym.mycelist.can('seed') then
+    sym.hunter.send('cultivation seed ' .. target)
+    send('assess ' .. target)
+  elseif sym.mycelist.can('inoculate') then
+    sym.hunter.send('infection inoculate ' .. target)
+    send('assess ' .. target)
+  else
+    sym.hunter.send('cultivation lash ' .. target)
+    send('assess ' .. target)
+  end
+else
+  sym.hunter.send('symbiote sledge ' .. target)
+  send('info here')
+end</script>
+					<command></command>
+					<packageName></packageName>
+					<regex>^aoe$</regex>
+				</Alias>
+				<Alias isActive="yes" isFolder="no">
+					<name>assay</name>
+					<script>send('cultivation assay ' .. sym.target)</script>
+					<command></command>
+					<packageName></packageName>
+					<regex>^hud$</regex>
+				</Alias>
+				<Alias isActive="yes" isFolder="no">
+					<name>defup</name>
+					<script>-- "mydef" for hunting, "mydef parasitic" for pvp. Use it outside combat
+sym.hunter.send('symbiote adaptation ' .. (matches[2] or 'predatory'))
+tempTimer(3.5, [[sym.hunter.send('symbiote mesh')]])
+--tempTimer(5, [[sym.hunter.send('symbiote rootstance')]])
+tempTimer(5, [[sym.hunter.send('symbiote cultivate')]])</script>
+					<command></command>
+					<packageName></packageName>
+					<regex>^mydef(?: (predatory|parasitic|reproductive))?$</regex>
 				</Alias>
 			</AliasGroup>
 			<AliasGroup isActive="yes" isFolder="yes">

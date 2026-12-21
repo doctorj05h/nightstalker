@@ -62,7 +62,7 @@ sym.freeze.tick()</script>
 			<command></command>
 			<packageName></packageName>
 			<time>00:00:00.000</time>
-			<Timer isActive="yes" isFolder="no" isTempTimer="no" isOffsetTimer="no">
+			<Timer isActive="no" isFolder="no" isTempTimer="no" isOffsetTimer="no">
 				<name>ww blazing</name>
 				<script>-- stands in for a player's wetwiring curing blazing, which PvP doesn't show; mobs show their cures, so players only
 local function targetIsPlayer()

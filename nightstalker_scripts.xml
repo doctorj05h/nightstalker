@@ -3643,7 +3643,7 @@ sym.loadtable('hunter.exceptions')</script>
 sym.hunter.triggy =
   function(class)
     class = class:lower()
-    local clist = {'b.e.a.s.t.', 'scoundrel', 'nanoseer', 'engineer', 'fury'}
+    local clist = {'b.e.a.s.t.', 'scoundrel', 'nanoseer', 'engineer', 'fury', 'mycelist'}
     for _, c in ipairs(clist) do
       (c == class and enableTrigger or disableTrigger)('oh-' .. c)
     end
@@ -3702,7 +3702,7 @@ sym.hunter.checktarget =
 sym.pvp.triggy =
   function(class)
     class = class:lower()
-    local clist = {'b.e.a.s.t.', 'scoundrel', 'nanoseer', 'engineer', 'fury'}
+    local clist = {'b.e.a.s.t.', 'scoundrel', 'nanoseer', 'engineer', 'fury', 'mycelist'}
     for _, c in ipairs(clist) do
       (c == class and enableTrigger or disableTrigger)('op-' .. c)
     end
@@ -3789,6 +3789,10 @@ end</script>
   end,
 
   ['Fury'] = function()
+  end,
+
+  ['Mycelist'] = function()
+    sym.mycelist.reset()
   end
 
 }</script>
@@ -3804,59 +3808,62 @@ end</script>
 					<packageName></packageName>
 					<script>sym.hunter.class['B.E.A.S.T.'] = function()
   local target = sym.target
-  if sym.hunter.flags.channeling then
-      if tonumber(gmcp.Char.Vitals.pl) &lt; 100 then
-        sym.hunter.send('mwp netlaunch ' .. target)
-      else
-        sym.hunter.send('plasma flash ' .. target)
-      end
-  else
-  for key in pairs(mmp.defs.current) do
-    if string.find(key, "contingency") then
-      sym.hunter.flags.contingency = true
-      break
+  local flags = sym.hunter.flags
+  local vitals = gmcp.Char.Vitals
+  local plasma = tonumber(vitals.pl) or 0
+  local info = gmcp.IRE and gmcp.IRE.Target and gmcp.IRE.Target.Info
+  local targethp = tonumber(((info and info.hpperc) or ''):match('[%d.]+')) or 100
+
+  -- interrupt: the net is free, flash costs plasma, rumble hits the whole room
+  if flags.channeling then
+    if not flags.netlaunch then
+      sym.hunter.send('mwp netlaunch ' .. target)
+    elseif plasma &gt;= 100 then
+      sym.hunter.send('plasma flash ' .. target)
     else
-    sym.hunter.flags.contingency = false
+      sym.hunter.send('suit rumble')
+    end
+    return
+  end
+
+  flags.contingency = false
+  for key in pairs(mmp.defs.current) do
+    if key:lower():find('contingency', 1, true) then
+      flags.contingency = true
+      break
     end
   end
-    if not sym.hunter.flags.contingency then
-     sym.hunter.send('contingency')
-    end
-  if not sym.hunter.flags.support and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 70 then
+
+  -- don't waste a rail shot on something a filler will finish
+  local railready = not flags.rails and targethp &gt; 25
+
+  if not flags.support and (vitals.hp / vitals.maxhp) * 100 &lt; 70 then
     sym.hunter.send('suit support')
-  elseif not sym.hunter.flags.dualshot and not sym.hunter.flags.rails then
-    sym.hunter.send('mwp dualshot '..target..' headshot headshot')
-      if sym.hunter.flags.overclock then
-        sym.hunter.send('suit overclock')
-      end
+  elseif not flags.contingency then
+    sym.hunter.send('contingency')
+  -- burst: one crit roll covers both slugs, then overclock into the next hit
+  elseif railready and not flags.dualshot then
+    sym.hunter.send('mwp dualshot ' .. target .. ' headshot headshot')
+    if flags.overclock then
+      sym.hunter.send('suit overclock')
+    end
   elseif sym.hunter.bot then
-    if not sym.hunter.flags.routine then
+    if not flags.routine then
       sym.hunter.send('suit routine ' .. target .. ' pulse pulse pulse')
     else
-      sym.hunter.send('suit pulse')
+      sym.hunter.send('suit pulse ' .. target)
     end
-
--- burn bashing: better early game
---  elseif tonumber(gmcp.Char.Vitals.pl) &gt; 100 then
---    if sym.hunter.flags.nozzle == "wide" then
---      sym.hunter.send('plasma burn '..target)
---        if sym.hunter.flags.overclock then
---          sym.hunter.send('suit overclock')
---        end
---    else
---      sym.hunter.send('nozzle wide')
---    end
---  else
---    sym.hunter.send('armvice '..target)
-
--- wallop bashing (better endgame)
+  -- small burst while dualshot recharges
+  elseif railready then
+    sym.hunter.send('mwp headshot ' .. target)
+  elseif plasma &gt;= 40 and mmp.defs.current["Plasma Overload"] then
+    if flags.nozzle == "wide" then
+      sym.hunter.send('plasma burn ' .. target)
     else
-      sym.hunter.send('tear '..target)
-      if sym.hunter.flags.overclock then
-        sym.hunter.send('suit overclock')
-      end
-
+      sym.hunter.send('nozzle wide')
     end
+  else
+    sym.hunter.send('wallop ' .. target)
   end
 end</script>
 					<eventHandlerList />
@@ -4093,6 +4100,48 @@ end</script>
       end
       end
 end
+end</script>
+					<eventHandlerList />
+				</Script>
+				<Script isActive="yes" isFolder="no">
+					<name>mycelist</name>
+					<packageName></packageName>
+					<script>sym.hunter.class['Mycelist'] = function()
+  local target = sym.target
+  local colony = sym.mycelist.colony
+  local info = gmcp.IRE and gmcp.IRE.Target and gmcp.IRE.Target.Info
+  local targethp = tonumber(((info and info.hpperc) or ''):match('[%d.]+')) or 100
+
+  -- a rare or boss mob: three hits barely scratched it. Bleeding takes a share of its max health
+  if sym.mycelist.hits &gt;= 3 and (100 - targethp) / sym.mycelist.hits &lt; 2.5 then
+    sym.mycelist.tough = true
+  end
+
+  if sym.hunter.flags.channeling then
+    -- sporeburst also hits your allies
+    if sym.haveskill('Sporeburst', 'Infection') and not sym.haveskill('Sledge', 'Symbiote') then
+      sym.hunter.send('infection sporeburst')
+    else
+      sym.hunter.send('symbiote sledge ' .. target)
+    end
+  elseif not sym.hunter.flags.sporecloak and sym.mycelist.can('sporecloak') and sym.haveskill('Sporecloak', 'Symbiote') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 50 then
+    sym.hunter.send('symbiote sporecloak')
+  elseif not sym.hunter.flags.regrowth and sym.mycelist.can('regrowth') and sym.haveskill('Regrowth', 'Symbiote') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
+    sym.hunter.send('symbiote regrowth')
+  elseif sym.hunter.bot and sym.mycelist.can('burrow') and sym.haveskill('Burrow', 'Cultivation') then
+    sym.hunter.send('cultivation burrow ' .. target)
+-- tough mobs: keep them bleeding, more stacks at 50% and 75% colony
+  elseif sym.mycelist.tough and not sym.hunter.flags.bleeding and sym.mycelist.can('germinate') and sym.haveskill('Germinate', 'Infection') then
+    sym.hunter.send('infection germinate ' .. target)
+-- cash in the colony, 30 points is the most it can spend
+  elseif not sym.mycelist.tough and colony &gt;= 30 and sym.mycelist.can('uproot') and sym.haveskill('Uproot', 'Cultivation') then
+    sym.hunter.send('cultivation uproot ' .. target)
+-- fully charged predatory hit (+40%), then lash while it recharges
+  elseif not sym.hunter.flags.predatory and sym.mycelist.can('inoculate') then
+    sym.hunter.send('infection inoculate ' .. target)
+  else
+    sym.hunter.send('cultivation lash ' .. target)
+  end
 end</script>
 					<eventHandlerList />
 				</Script>
@@ -4820,6 +4869,122 @@ else
   return nil
 end
 
+end</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
+				<name>mycelist logic</name>
+				<packageName></packageName>
+				<script>-- Mycelist tracking and helpers, used by the a-mycelist aliases and the hunting script
+sym.mycelist = sym.mycelist or {}
+sym.mycelist.colony = sym.mycelist.colony or 0
+sym.mycelist.hits = sym.mycelist.hits or 0
+sym.mycelist.timers = sym.mycelist.timers or {}
+
+-- abilities that are still switched off in the game. Delete a line here once you enable that ability
+sym.mycelist.disabled = {
+  blight = true,
+  bloom = true,
+  clog = true,
+  colonize = true,
+  decompose = true,
+  fester = true,
+  fruiting = true,
+  puffball = true,
+  rootlash = true,
+  rotsignal = true,
+  rotthrough = true,
+  slacken = true,
+  snare = true,
+  taproot = true,
+}
+
+sym.mycelist.cost = {
+  lash = 40, inoculate = 50, assay = 50, regrowth = 100, seed = 80, corrode = 80, burrow = 80, sledge = 80,
+  slacken = 80, rootlash = 80, uproot = 100, fester = 100, decompose = 100, mycotoxin = 100,
+  sporeburst = 100, taproot = 100, snare = 100, clog = 150, rotsignal = 150, rotthrough = 150,
+  puffball = 150, hypnotise = 150, germinate = 200, contagion = 200, foxfire = 300,
+  sporecloak = 350, bloom = 350, colonize = 400,
+}
+
+-- switched on, and enough spores to pay for it
+function sym.mycelist.can(ability)
+  return not sym.mycelist.disabled[ability] and
+    (tonumber(gmcp.Char.Vitals.sp) or 0) &gt;= (sym.mycelist.cost[ability] or 0)
+end
+
+-- set a flag and clear it after some seconds (Mycelist cooldowns have no "ready" message)
+function sym.mycelist.cooldown(flag, seconds)
+  if sym.mycelist.timers[flag] then killTimer(sym.mycelist.timers[flag]) end
+  sym.hunter.flags[flag] = true
+  sym.mycelist.timers[flag] = tempTimer(seconds, function()
+    sym.hunter.flags[flag] = false
+    sym.mycelist.timers[flag] = nil
+  end)
+end
+
+-- is this name from a game line our current target?
+function sym.mycelist.istarget(name)
+  local current = (gmcp.Char.Status.target or ''):gsub(' %(%a+%)$', ''):lower()
+  if current == '' or current == 'none' then return true end
+  name = name:lower()
+  return name:find(current, 1, true) ~= nil or current:find(name, 1, true) ~= nil
+end
+
+-- percent damage done to a subsystem
+function sym.mycelist.damage(system)
+  local subs = sym.pvp.flags.enemysubsystems or {}
+  return math.max(0, math.min(100, 100 - (subs[system] or 10000) / 100))
+end
+
+-- the game only reports Fruit when it grows. It loses one every 9 seconds from the first gain
+function sym.mycelist.setfruit(count)
+  local now = getEpoch()
+  if not sym.mycelist.fruitclock or sym.mycelist.fruit() &lt;= 0 then
+    sym.mycelist.fruitclock = now
+    sym.mycelist.fruitsure = count &lt;= 1
+  end
+  sym.mycelist.fruitcount = count
+  sym.mycelist.fruitseen = now
+end
+
+-- Fruit on the target some seconds from now
+function sym.mycelist.fruit(ahead)
+  if not sym.mycelist.fruitclock then return 0 end
+  local since = function(when) return math.floor((when - sym.mycelist.fruitclock) / 9) end
+  local lost = since(getEpoch() + (ahead or 0)) - since(sym.mycelist.fruitseen)
+  -- we joined late and don't know when it last decayed, so allow for one more
+  if not sym.mycelist.fruitsure then lost = lost + 1 end
+  return math.max(0, sym.mycelist.fruitcount - lost)
+end
+
+-- Corrode (vulnerable) and Mycotoxin (trauma) stacks: up to three, for 30 seconds
+function sym.mycelist.addstack(aff)
+  local stacks = sym.hunter.flags[aff] and sym.mycelist[aff] or 0
+  sym.mycelist[aff] = math.min(3, stacks + (sym.mycelist.colony &gt;= 100 and 2 or 1))
+  sym.mycelist.cooldown(aff, 30)
+end
+
+function sym.mycelist.stacks(aff)
+  return sym.hunter.flags[aff] and sym.mycelist[aff] or 0
+end
+
+function sym.mycelist.show()
+  cecho('\n&lt;green&gt; Colony&lt;white&gt;: &lt;b&gt;' .. sym.mycelist.colony .. '%&lt;/b&gt; &lt;magenta&gt;Fruit&lt;white&gt;: &lt;b&gt;' .. sym.mycelist.fruit() .. '&lt;/b&gt;')
+end
+
+function sym.mycelist.reset()
+  sym.mycelist.colony = 0
+  sym.mycelist.hits = 0
+  sym.mycelist.tough = false
+  sym.mycelist.fruitclock = nil
+  for _, flag in ipairs({'infected', 'bleeding', 'vulnerable', 'trauma', 'slowed', 'taproot', 'contagion', 'rotsignal', 'clogged', 'festered'}) do
+    sym.hunter.flags[flag] = false
+    if sym.mycelist.timers[flag] then
+      killTimer(sym.mycelist.timers[flag])
+      sym.mycelist.timers[flag] = nil
+    end
+  end
 end</script>
 				<eventHandlerList />
 			</Script>
