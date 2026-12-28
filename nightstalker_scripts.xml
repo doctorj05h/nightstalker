@@ -1366,6 +1366,8 @@ local themes = {
     hover = "rgba(90,100,110,50%)",
     tabActive = "#2b323b", tabInactive = "#1f242a", gaugeBack = "#2c313a",
     gauges = { hp = "#2f9e3f", mp = "#2f6f9e", xp = "#c28f2c", mv = "#2f9e8a", enemy = "#b23a3a" },
+    -- colours of the hunt classes in the Reported Hunts list
+    hunts = { betarch = "#7fd1a8", apex = "#f0c75e", omega = "#ff6b9a" },
     console = nil,
   },
   ember = {
@@ -1376,6 +1378,8 @@ local themes = {
     hover = "rgba(226,112,58,22%)",
     tabActive = "#2a201a", tabInactive = "#17120f", gaugeBack = "#2a201a",
     gauges = { hp = "#c0452b", mp = "#7a4a9e", xp = "#c9962e", mv = "#7f9153", enemy = "#8e2f3a" },
+    -- colours of the hunt classes in the Reported Hunts list
+    hunts = { betarch = "#a9b665", apex = "#e8a33d", omega = "#e2503a" },
     console = { 18, 13, 11 },
   },
   hardlight = {
@@ -1386,6 +1390,8 @@ local themes = {
     hover = "rgba(143,123,255,22%)",
     tabActive = "#1d2236", tabInactive = "#12151f", gaugeBack = "#1e2338",
     gauges = { hp = "#17c3a2", mp = "#7a6cff", xp = "#cfc23f", mv = "#3aa8e0", enemy = "#ff4d6d" },
+    -- colours of the hunt classes in the Reported Hunts list
+    hunts = { betarch = "#3aa8e0", apex = "#cfc23f", omega = "#ff4d6d" },
     console = { 9, 11, 20 },
   },
 }
@@ -1398,6 +1404,7 @@ local defaultConsoleTint = { 0, 0, 0, 255 }
 local gaugeColours = {
   health = "hp", nanites = "mp", sanity = "mv", parts = "mp",
   plasma = "enemy", bullets = "xp", rage = "enemy",
+  spores = "mv", colony = "mp",
 }
 
 local containerTitles = {
@@ -1843,7 +1850,7 @@ end</script>
 
   sym.ui.leftcolumn = Geyser.VBox:new({ name = "sym.ui.leftcolumn", }, sym.ui.footer)
 
-  if class == 'Nanoseer' then
+  if class == 'Nanoseer' or class == 'Mycelist' then
     sym.ui.middlecolumn = Geyser.VBox:new({ name = "sym.ui.middlecolumn", }, sym.ui.footer)
   end
 
@@ -1868,6 +1875,9 @@ end</script>
     gauge('bullets', sym.ui.rightcolumn)
   elseif class == 'Fury' then
     gauge('rage', sym.ui.rightcolumn)
+  elseif class == 'Mycelist' then
+    gauge('spores', sym.ui.middlecolumn)
+    gauge('colony', sym.ui.rightcolumn)
   end
 end</script>
 					<eventHandlerList />
@@ -1929,6 +1939,13 @@ function sym.ui.update_mindsim()
     sym.ui.bullets:setValue(tonumber(gmcp.Char.Vitals.bl), tonumber(gmcp.Char.Vitals.maxbl or 8), 'Bullets: ' .. gmcp.Char.Vitals.formatbl)
   elseif class == 'Fury' then
     sym.ui.rage:setValue(tonumber(gmcp.Char.Vitals.rg), 1000, 'Rage: ' .. gmcp.Char.Vitals.formatrg)
+  -- these gauges only exist if you logged in as a Mycelist
+  elseif class == 'Mycelist' and sym.ui.spores then
+    local vitals = gmcp.Char.Vitals
+    local spores, maxspores = tonumber(vitals.sp) or 0, tonumber(vitals.maxsp) or 2000
+    -- overflow can push spores above the maximum
+    sym.ui.spores:setValue(math.min(spores, maxspores), maxspores, 'Spores: ' .. spores .. ' / ' .. maxspores)
+    sym.ui.colony:setValue((sym.mycelist.coverage()), 100, 'Colony: ' .. sym.mycelist.coveragetext() .. ' | Mycosis: ' .. sym.mycelist.mycosistext())
   end
 
 if not (gmcp.Char.Vitals.ship_bearing == nil) then
@@ -3792,6 +3809,11 @@ end</script>
   end,
 
   ['Mycelist'] = function()
+    -- the kill trigger runs this, so matches[2] is who died
+    if matches and matches[2] then
+      sym.mycelist.dropcolony(matches[2])
+      sym.mycelist.clearmycosis(matches[2])
+    end
     sym.mycelist.reset()
   end
 
@@ -3856,12 +3878,12 @@ end</script>
   -- small burst while dualshot recharges
   elseif railready then
     sym.hunter.send('mwp headshot ' .. target)
-  elseif plasma &gt;= 40 and mmp.defs.current["Plasma Overload"] then
-    if flags.nozzle == "wide" then
-      sym.hunter.send('plasma burn ' .. target)
-    else
-      sym.hunter.send('nozzle wide')
-    end
+--  elseif plasma &gt;= 40 and mmp.defs.current["Plasma Overload"] then
+--    if flags.nozzle == "wide" then
+--      sym.hunter.send('plasma burn ' .. target)
+--    else
+--      sym.hunter.send('nozzle wide')
+--    end
   else
     sym.hunter.send('wallop ' .. target)
   end
@@ -4108,7 +4130,7 @@ end</script>
 					<packageName></packageName>
 					<script>sym.hunter.class['Mycelist'] = function()
   local target = sym.target
-  local colony = sym.mycelist.colony
+  local colony = sym.mycelist.coverage()
   local info = gmcp.IRE and gmcp.IRE.Target and gmcp.IRE.Target.Info
   local targethp = tonumber(((info and info.hpperc) or ''):match('[%d.]+')) or 100
 
@@ -4124,7 +4146,7 @@ end</script>
     else
       sym.hunter.send('symbiote sledge ' .. target)
     end
-  elseif not sym.hunter.flags.sporecloak and sym.mycelist.can('sporecloak') and sym.haveskill('Sporecloak', 'Symbiote') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 50 then
+  elseif sym.haveskill('Sporecloak', 'Symbiote') and sym.mycelist.needcloak() then
     sym.hunter.send('symbiote sporecloak')
   elseif not sym.hunter.flags.regrowth and sym.mycelist.can('regrowth') and sym.haveskill('Regrowth', 'Symbiote') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
     sym.hunter.send('symbiote regrowth')
@@ -4873,28 +4895,182 @@ end</script>
 				<eventHandlerList />
 			</Script>
 			<Script isActive="yes" isFolder="no">
+				<name>blazing logic</name>
+				<packageName></packageName>
+				<script>-- Blazing tracking for your current target (stack count is sym.pvp.flags.blazingstacks)
+-- Each stack you add deals muscular damage, which is how we see it land. The number shown is bigger on most mobs
+-- (x4, or x2 on elites), so never judge by the amount. "Uncanny" mobs and bosses take no subsystem damage,
+-- so they never show that line but still get the stack. For those, count what the attack should have added
+sym.blazing = sym.blazing or {}
+sym.blazing.infernos = sym.blazing.infernos or {}
+
+-- compare without spaces so multi-word mob names match too
+function sym.blazing.istarget(name)
+  local function squash(s) return (tostring(s or ''):lower():gsub('%s', '')) end
+  local current = squash(target)
+  return current ~= '' and squash(name):find(current, 1, true) ~= nil
+end
+
+function sym.blazing.isplayer()
+  local b = sym.blazing
+  for _, p in ipairs(gmcp.Room.Players or {}) do
+    if target and p.name and p.name:lower() == target:lower() then b.player = true end
+  end
+  return b.player
+end
+
+-- new target
+function sym.blazing.reset()
+  local b = sym.blazing
+  b.pending, b.fire, b.player, b.takesdamage, b.lastloss = nil, nil, nil, nil, nil
+end
+
+function sym.blazing.add(count)
+  local b, flags = sym.blazing, sym.pvp.flags
+  local before = flags.blazingstacks or 0
+  if before &lt;= 0 then b.lastloss = getEpoch() end
+  b.isplayer()
+  flags.blazingstacks = math.max(0, math.min(20, before + count))
+  -- stacks wear off every 9s. A new stack doesn't restart that, so leave a running timer alone
+  if before &lt;= 0 or isActive('blazing', 'timer') == 0 then enableTimer('blazing') end
+  cecho('\n&lt;red&gt; Currently Blazing: ' .. flags.blazingstacks .. '&lt;orange&gt; Burns&lt;white&gt;:&lt;yellow&gt; ' .. (flags.burns or 0))
+end
+
+-- one of your attacks that adds stacks. kind is burn, blade or seared
+function sym.blazing.start(kind, name)
+  local b, now = sym.blazing, getEpoch()
+  local old = b.pending
+  -- the "You: ..." line and the attack's own text both start it
+  if old and old.kind == kind and old.name == name and not old.damage and old.seen == 0 and now - old.time &lt; 0.2 then return end
+  b.finish()
+  if not b.istarget(name) then return end
+  local hit = {kind = kind, name = name, expected = 1, seen = 0, time = now}
+  b.pending = hit
+  tempTimer(0.4, function() if b.pending == hit then b.finish() end end)
+end
+
+-- your burn set off the accelerant: 3 stacks in all
+function sym.blazing.ignite(name)
+  local b = sym.blazing
+  if not b.istarget(name) then return end
+  if not (b.pending and b.pending.kind == 'burn') then b.start('burn', name) end
+  b.pending.expected = 3
+end
+
+-- no more lines are coming for this attack
+function sym.blazing.finish()
+  local b = sym.blazing
+  local hit = b.pending
+  b.pending = nil
+  if hit and hit.seen == 0 and hit.expected &gt; 0 and not b.takesdamage then b.add(hit.expected) end
+end
+
+-- "Damage Dealt"
+function sym.blazing.damagedealt(kind)
+  local b, now = sym.blazing, getEpoch()
+  local hit = b.pending
+  if hit then
+    if not hit.damage then
+      hit.damage = true
+      return
+    end
+    b.finish() -- this damage is from another attack
+  end
+  if kind ~= 'thermal tech' then return end
+  -- your inferno, which doesn't say who it burns. It hits everyone here at once, and everyone
+  -- who takes subsystem damage shows a line. One line short means someone here is uncanny
+  local fire = b.fire
+  if not fire then
+    fire = {burned = 0, shown = 0, time = now}
+    b.fire = fire
+    tempTimer(0.4, function() if b.fire == fire then b.finishfire() end end)
+  end
+  fire.burned = fire.burned + 1
+end
+
+function sym.blazing.finishfire()
+  local b = sym.blazing
+  local fire = b.fire
+  b.fire = nil
+  if fire and b.infernos[gmcp.Room.Info.num] and not b.takesdamage and not fire.target and fire.burned &gt; fire.shown then
+    b.add(1)
+  end
+end
+
+-- "Subsystem Damage Dealt"
+function sym.blazing.subsystemhit(system, name, lastdamage)
+  local b = sym.blazing
+  local ours = b.istarget(name)
+  if ours then b.takesdamage = true end
+  if system ~= 'muscular' then return end
+  local hit = b.pending
+  if hit then
+    -- Serrate shows a muscular line of its own, but a blade only ever adds one stack
+    if ours and hit.seen &lt; hit.expected then
+      hit.seen = hit.seen + 1
+      b.add(1)
+    end
+  elseif b.fire and lastdamage == 'thermal tech' then
+    b.fire.shown = b.fire.shown + 1
+    if ours then
+      b.fire.target = true
+      b.add(1)
+    end
+  end
+end
+
+-- "... resists the effects of blazing"
+function sym.blazing.resisted(name)
+  local b = sym.blazing
+  local ours, hit = b.istarget(name), b.pending
+  if hit then
+    if not ours then return end
+    hit.expected = hit.expected - 1
+    if hit.seen &gt; hit.expected then -- that was Serrate's line
+      hit.seen = hit.seen - 1
+      b.add(-1)
+    end
+  elseif b.fire then
+    b.fire.shown = b.fire.shown + 1
+    if ours then b.fire.target = true end
+  end
+end
+
+-- mobs show every stack they lose, to decay or a cure
+function sym.blazing.lost(all)
+  local flags = sym.pvp.flags
+  sym.blazing.lastloss = getEpoch()
+  flags.blazingstacks = all and 0 or math.max(0, (flags.blazingstacks or 0) - 1)
+  cecho('\n&lt;red&gt; Currently Blazing: ' .. flags.blazingstacks .. '&lt;white&gt; (cured)\n ')
+end
+
+-- the 9 second timer. Players don't show their losses. Mobs do, so only guess for them when you can't see it
+function sym.blazing.decay()
+  local b, flags = sym.blazing, sym.pvp.flags
+  if (flags.blazingstacks or 0) &lt;= 0 then return end
+  local now = getEpoch()
+  if not b.isplayer() then
+    if now - (b.lastloss or 0) &lt; 10 then return end
+    b.lastloss = now
+  end
+  flags.blazingstacks = flags.blazingstacks - 1
+  cecho('\n&lt;red&gt; Currently Blazing: ' .. flags.blazingstacks .. '\n ')
+end</script>
+				<eventHandlerList />
+			</Script>
+			<Script isActive="yes" isFolder="no">
 				<name>mycelist logic</name>
 				<packageName></packageName>
 				<script>-- Mycelist tracking and helpers, used by the a-mycelist aliases and the hunting script
 sym.mycelist = sym.mycelist or {}
-sym.mycelist.colony = sym.mycelist.colony or 0
 sym.mycelist.hits = sym.mycelist.hits or 0
 sym.mycelist.timers = sym.mycelist.timers or {}
 
 -- abilities that are still switched off in the game. Delete a line here once you enable that ability
 sym.mycelist.disabled = {
   blight = true,
-  bloom = true,
-  clog = true,
-  colonize = true,
-  decompose = true,
-  fester = true,
-  fruiting = true,
-  puffball = true,
   rootlash = true,
-  rotsignal = true,
   rotthrough = true,
-  slacken = true,
   snare = true,
   taproot = true,
 }
@@ -4923,12 +5099,30 @@ function sym.mycelist.cooldown(flag, seconds)
   end)
 end
 
+-- names of the current target. If you targeted a number the game only reports that number,
+-- so take the name from the room list and from the "Your target is now" line
+function sym.mycelist.targetnames()
+  local current = (gmcp.Char.Status.target or ''):gsub(' %(%a+%)$', ''):lower()
+  if current == '' or current == 'none' then return {} end
+  if not current:find('^%d+$') then return {current} end
+  local names = {}
+  for _, mob in pairs(sym.ui.roommobs or {}) do
+    if tostring(mob.id) == current then names[#names + 1] = mob.name:lower() end
+  end
+  if sym.mycelist.targetname then names[#names + 1] = sym.mycelist.targetname:lower() end
+  return names
+end
+
 -- is this name from a game line our current target?
 function sym.mycelist.istarget(name)
-  local current = (gmcp.Char.Status.target or ''):gsub(' %(%a+%)$', ''):lower()
-  if current == '' or current == 'none' then return true end
+  local names = sym.mycelist.targetnames()
+  -- no target, or a number we have no name for
+  if #names == 0 then return true end
   name = name:lower()
-  return name:find(current, 1, true) ~= nil or current:find(name, 1, true) ~= nil
+  for _, current in ipairs(names) do
+    if name:find(current, 1, true) or current:find(name, 1, true) then return true end
+  end
+  return false
 end
 
 -- percent damage done to a subsystem
@@ -4937,31 +5131,510 @@ function sym.mycelist.damage(system)
   return math.max(0, math.min(100, 100 - (subs[system] or 10000) / 100))
 end
 
--- the game only reports Fruit when it grows. It loses one every 9 seconds from the first gain
-function sym.mycelist.setfruit(count)
-  local now = getEpoch()
-  if not sym.mycelist.fruitclock or sym.mycelist.fruit() &lt;= 0 then
-    sym.mycelist.fruitclock = now
-    sym.mycelist.fruitsure = count &lt;= 1
-  end
-  sym.mycelist.fruitcount = count
-  sym.mycelist.fruitseen = now
+-- Mycosis is counted per host, like colonies. The game only gives the number in ASSAY and a failed Bloom,
+-- so count what your own attacks add. Stacks from other Mycelists don't show until you ASSAY.
+-- It decays about every 9 seconds, but the server clock runs a little slow and never tells us.
+-- So keep the earliest and latest moment the next decay can land, and narrow that with every count we see
+sym.mycelist.infections = sym.mycelist.infections or {}
+
+-- Attacks that can add a stack, and how long their affliction lasts if they only do so when it is new.
+-- A new stack deals wetwiring damage, which is how we see it land. "Uncanny" mobs take no subsystem damage,
+-- so they never show a damage line but still get the stack. For those, work out whether the attack should have landed
+sym.mycelist.builders = {Fester = 0, Germinate = 0, Decompose = 0, Mycotoxin = 0, Sporechoke = 0,
+  Slacken = 20, Choke = 20, Lungrot = 25, Wither = 25}
+sym.mycelist.affuntil = sym.mycelist.affuntil or {}
+
+function sym.mycelist.startbuilder(ability, name)
+  local my, flags, now = sym.mycelist, sym.hunter.flags, getEpoch()
+  my.finishbuilder()
+  local lasts = my.builders[ability]
+  if not name or not lasts or my.disabled.mycosis then return end
+  local hit = {ability = ability, name = name, time = now}
+  if ability == 'Fester' or ability == 'Germinate' then
+    hit.likely = true
+  elseif ability == 'Decompose' then -- needs an internal affliction to feed on
+    hit.likely = flags.festered or flags.bleeding or flags.trauma or flags.slowed or flags.infected
+    for _, ends in pairs(my.affuntil) do hit.likely = hit.likely or ends &gt; now end
+  elseif lasts &gt; 0 then
+    hit.likely = (my.affuntil[ability] or 0) &lt;= now
+    my.affuntil[ability] = now + lasts
+  end -- Mycotoxin and Spore Choke need internal damage first, so they always show a line
+  my.pending = hit
+  tempTimer(0.4, function() if my.pending == hit then my.finishbuilder() end end)
 end
 
--- Fruit on the target some seconds from now
-function sym.mycelist.fruit(ahead)
-  if not sym.mycelist.fruitclock then return 0 end
-  local since = function(when) return math.floor((when - sym.mycelist.fruitclock) / 9) end
-  local lost = since(getEpoch() + (ahead or 0)) - since(sym.mycelist.fruitseen)
-  -- we joined late and don't know when it last decayed, so allow for one more
-  if not sym.mycelist.fruitsure then lost = lost + 1 end
-  return math.max(0, sym.mycelist.fruitcount - lost)
+-- the attack landed: count whatever we haven't counted yet
+function sym.mycelist.builderlanded(hit)
+  local my = sym.mycelist
+  if hit.ability == 'Fester' and not hit.grown then
+    hit.grown = true
+    my.grow(hit.name, 10)
+    -- Decompose is next
+    if my.istarget(hit.name) then my.cooldown('festered', 12) end
+  end
+  local infection = sym.skills and sym.skills.Infection
+  local unlearned = infection and #infection.list &gt;= infection.maxrank and not sym.haveskill('Mycosis', 'Infection')
+  if not hit.stacked and not unlearned then
+    hit.stacked = true
+    my.addmycosis(hit.name, hit.time)
+  end
+end
+
+-- no more lines are coming for this attack
+function sym.mycelist.finishbuilder()
+  local my = sym.mycelist
+  local hit = my.pending
+  my.pending = nil
+  if hit and hit.likely and not hit.sawdamage and not my.takesdamage then my.builderlanded(hit) end
+end
+
+-- "Subsystem Damage Dealt"
+function sym.mycelist.subsystemhit(system, name)
+  local my = sym.mycelist
+  if my.istarget(name) then my.takesdamage = true end
+  local hit = my.pending
+  if not hit or getEpoch() - hit.time &gt; 0.5 then return end
+  local a, b = hit.name:lower(), name:lower()
+  if not a:find(b, 1, true) and not b:find(a, 1, true) then return end
+  hit.sawdamage = true
+  if system == 'internal' and hit.ability == 'Fester' and not hit.grown then
+    hit.grown = true
+    my.grow(name, 10)
+    if my.istarget(name) then my.cooldown('festered', 12) end
+  elseif system == 'wetwiring' and not hit.stacked then
+    hit.stacked = true
+    my.addmycosis(name, hit.time)
+  end
+end
+
+-- "... resists the effects of ..."
+function sym.mycelist.resisted(aff)
+  local my = sym.mycelist
+  local hit = my.pending
+  if not hit or getEpoch() - hit.time &gt; 0.5 then return end
+  if aff == 'mycosis' then
+    hit.stacked = true -- nothing to count, but the attack itself landed
+  elseif hit.ability ~= 'Germinate' then
+    my.pending = nil
+  end
+end
+
+-- an exact count from the game
+function sym.mycelist.setmycosis(name, count)
+  local my, now = sym.mycelist, getEpoch()
+  local infection, key = my.findcolony(name, my.infections)
+  if count &lt;= 0 then
+    my.infections[key] = nil
+    return
+  end
+  if not infection then -- we joined late, so it can decay at any moment
+    infection = {first = now, last = now + 9.5, mob = my.ismob(name), visible = my.ismob(name) and now or nil}
+    my.infections[key] = infection
+  else
+    local lost = infection.count - count
+    local least = now &gt;= infection.last and math.floor((now - infection.last) / 9.5) + 1 or 0
+    local most = now &gt;= infection.first and math.floor((now - infection.first) / 9) + 1 or 0
+    -- we miscounted, so this says nothing about the clock
+    if lost &lt; least or lost &gt; most then lost = least end
+    for _ = 1, lost do
+      infection.last = math.min(infection.last, now) + 9.5
+      infection.first = infection.first + 9
+    end
+    infection.first = math.max(infection.first, now)
+    infection.last = math.max(infection.last, infection.first)
+  end
+  infection.count = count
+  infection.exact = true
+  infection.hit = now -- cures before this are already in the count
+  if infection.visible then infection.visible = now end
+end
+
+-- stacks lost to decay since the last count. With ahead, the most it can be that many seconds from now
+function sym.mycelist.mycosislost(infection, ahead)
+  if infection.visible then -- mobs show each loss, so only guess once a decay is overdue (you left the room)
+    local now = getEpoch()
+    local missed = math.max(0, math.floor((now - infection.visible - 0.5) / 9.25))
+    return missed + (ahead and now + ahead &gt;= infection.first and 1 or 0)
+  end
+  local next = ahead and infection.first or (infection.first + infection.last) / 2
+  local late = getEpoch() + (ahead or 0) - next
+  return late &gt;= 0 and math.floor(late / (ahead and 9 or 9.25)) + 1 or 0
+end
+
+-- one of our attacks added a stack. This never restarts the decay
+function sym.mycelist.addmycosis(name, when)
+  local my, now = sym.mycelist, when or getEpoch()
+  if my.disabled.mycosis then return end
+  local infection, key = my.findcolony(name, my.infections)
+  local lost = infection and my.mycosislost(infection) or 0
+  if not infection or infection.count &lt;= lost then -- a fresh infection starts a fresh clock
+    infection = {count = 1, first = now + 9, last = now + 9.5, mob = my.ismob(name), visible = my.ismob(name) and now or nil}
+    my.infections[key] = infection
+  elseif infection.count - lost &lt; 20 then
+    infection.count = infection.count + 1
+    infection.exact = false
+  else
+    infection.gap, infection.hit = now - (infection.hit or now), now
+    return
+  end
+  infection.gap, infection.hit = now - (infection.hit or now), now
+  my.lastinfected = {infection = infection, key = key, time = now}
+  if my.istarget(name) then my.showsoon() end
+end
+
+-- Wetwiring cures a stack every 5 seconds or so when a host cures afflictions. Only mobs and bots show it.
+-- Your next Mycosis hit puts one back if your colony is 20% or more, and that line tells us a cure happened
+function sym.mycelist.cascade()
+  local my, now = sym.mycelist, getEpoch()
+  if my.disabled.mycosis then return end
+  local hit = my.pending
+  if hit and not hit.stacked then -- the extra stack proves the hit landed
+    hit.stacked = true
+    my.addmycosis(hit.name, hit.time)
+  end
+  local last = my.lastinfected
+  if not last or now - last.time &gt; 1 then -- we missed the hit itself
+    local name = my.targetnames()[1]
+    if not name then return end
+    my.addmycosis(name)
+    last = my.lastinfected
+    if not last or now - last.time &gt; 1 then return end
+  end
+  local infection = last.infection
+  if infection.visible then
+    -- we saw the cure and already took that stack off, so this one is extra
+    infection.count = math.min(20 + my.mycosislost(infection), infection.count + 1)
+  else
+    -- the cure we couldn't see and the extra stack cancel out. A long gap hid more cures than that
+    local cures = math.floor((infection.gap or 0) / 5)
+    infection.count = math.max(1, infection.count - math.max(0, cures - 1))
+  end
+  infection.curing = now
+  infection.exact = false
+  if my.istarget(last.key) then my.showsoon() end
+end
+
+-- a mob or bot lost a stack, to decay or a cure
+function sym.mycelist.lostmycosis(name, all)
+  local my, now = sym.mycelist, getEpoch()
+  if all then
+    my.clearmycosis(name)
+    return
+  end
+  -- a failed Bloom has already been counted
+  if now - (my.bloomfailed or 0) &lt; 0.5 then return end
+  local infection = my.findcolony(name, my.infections)
+  if not infection then return end
+  local lost = infection.visible and my.mycosislost(infection) + 1 or math.max(1, my.mycosislost(infection))
+  infection.visible = now
+  local ours = my.lastability == 'Differentiate' and now - (my.lastused or 0) &lt; 0.5
+  if not ours and now &gt;= infection.first - 0.3 then -- decay was due
+    infection.first, infection.last = now + 9, now + 9.5
+  else
+    if not ours then infection.curing = now end
+  end
+  infection.count = infection.count - lost
+  if infection.count &lt;= 0 then
+    my.clearmycosis(name)
+  elseif my.istarget(name) then
+    my.showsoon()
+  end
+end
+
+-- stacks a curing host may have lost since our last hit. With ahead, the most it can be that many seconds from now
+function sym.mycelist.mycosiscured(infection, ahead)
+  local now = getEpoch()
+  -- a hit that added no extra stack means they have stopped curing it
+  if not infection.curing or (infection.hit or now) - infection.curing &gt; 12 then return 0 end
+  if infection.visible then return ahead and math.ceil(ahead / 5) or 0 end
+  local since = now - (infection.hit or now)
+  return ahead and math.ceil((since + ahead) / 5) or math.floor(since / 5)
+end
+
+function sym.mycelist.clearmycosis(name)
+  local _, key = sym.mycelist.findcolony(name, sym.mycelist.infections)
+  sym.mycelist.infections[key] = nil
+end
+
+-- Colony estimates, one per host, so they keep decaying while you are away from someone.
+-- The game only reports 25% stages, so count what each attack gives and what decay takes.
+-- The stage lines keep the estimate in range, and ASSAY gives the exact number
+sym.mycelist.colonies = sym.mycelist.colonies or {}
+-- stage 6 is a colony that was already there when we started counting, so we don't know its stage yet
+sym.mycelist.stagefloor = {1, 25, 50, 75, 100, 1}
+sym.mycelist.stageceiling = {24, 49, 74, 99, 100, 100}
+
+-- points each ability gives. Fester is counted when its damage lands, see subsystemhit
+sym.mycelist.growth = {Lash = 5, Inoculate = 5, Seed = 10}
+sym.mycelist.areagrowth = {Puffball = 4, Sporeburst = 2}
+-- points each ability spends at most
+sym.mycelist.spends = {Uproot = 30, Rotthrough = 100}
+
+-- the game's stage lines: text, stage, and whether the colony shrank to get there
+sym.mycelist.stagelines = {
+  {'has begun establishing itself upon', 1},
+  {'growth has taken a foothold upon', 2},
+  {'has spread deep into', 3},
+  {'has all but overrun', 4},
+  {'has completely consumed', 5},
+  {'begins to lose its hold on', 4, true},
+  {'still runs deep in', 3, true},
+  {'has withered back to a foothold upon', 2, true},
+  {'is barely clinging to', 1, true},
+  {'The last of your colony on', 0, true},
+}
+
+function sym.mycelist.ismob(name)
+  name = name:lower()
+  for _, mob in pairs(sym.ui.roommobs or {}) do
+    if mob.name:lower() == name then return true end
+  end
+  return false
+end
+
+-- normal mobs grow colonies four times as fast. Rare and boss mobs vary, so count those at the slowest rate
+function sym.mycelist.growthrate(name)
+  local lower = name:lower()
+  if lower:find('practice dummy', 1, true) then return 1 end
+  -- PvP bots grow at the player rate
+  if lower:find('^a simulated .+ avatar$') or lower:find('ishvana operative', 1, true) or lower:find('facility overseer', 1, true) then return 1 end
+  return sym.mycelist.ismob(name) and not sym.mycelist.tough and 4 or 1
+end
+
+-- the stored colony (or infection, with that list) for a name from a game line, and the key it is stored under
+function sym.mycelist.findcolony(name, list)
+  name = name:lower()
+  local colonies = list or sym.mycelist.colonies
+  if colonies[name] then return colonies[name], name end
+  -- players can show up with or without a surname or title
+  if sym.mycelist.ismob(name) then return nil, name end
+  for key, colony in pairs(colonies) do
+    if not colony.mob and (key:find(name, 1, true) or name:find(key, 1, true)) then return colony, key end
+  end
+  return nil, name
+end
+
+function sym.mycelist.dropcolony(name)
+  local _, key = sym.mycelist.findcolony(name)
+  sym.mycelist.colonies[key] = nil
+end
+
+-- the estimate, kept inside the last stage the game reported
+function sym.mycelist.points(colony)
+  if colony.stage == 0 then return 0 end
+  return math.max(sym.mycelist.stagefloor[colony.stage], math.min(sym.mycelist.stageceiling[colony.stage], colony.points))
+end
+
+-- a new colony always prints a line. If a hit landed without one, the colony was already there
+function sym.mycelist.checkunknown(colony)
+  if colony.stage == 0 and colony.landed and getEpoch() - colony.landed &gt; 0.3 then
+    colony.stage = 6
+    colony.landed = nil
+  end
+end
+
+-- print the numbers once, after the rest of the attack has come in
+function sym.mycelist.showsoon()
+  if sym.mycelist.showing then return end
+  sym.mycelist.showing = true
+  tempTimer(0.4, function()
+    sym.mycelist.showing = false
+    sym.mycelist.show()
+  end)
+end
+
+-- take off the decay that is due: 5 points every 5 seconds, starting 15 seconds after the last growth.
+-- The server clock runs a little slow, so the waits are slightly longer here.
+-- Crossing a stage always prints a line, so wait at the bottom of a stage until we see it.
+-- If it never comes, the host died or left the game and took the colony with them
+function sym.mycelist.decay(colony)
+  local now = getEpoch()
+  sym.mycelist.checkunknown(colony)
+  while colony.stage &gt; 0 and colony.nextloss &lt;= now do
+    if colony.points &gt;= sym.mycelist.stagefloor[colony.stage] then
+      colony.points = sym.mycelist.points(colony) - 5
+      colony.exact = false
+      colony.overdue = 0
+    else
+      colony.overdue = (colony.overdue or 0) + 1
+      if colony.overdue &gt;= 3 then colony.stage, colony.points = 0, 0 end
+    end
+    colony.nextloss = colony.nextloss + 5.14
+  end
+end
+
+-- an attack on this host grew the colony (or spent some of it, with a negative amount)
+function sym.mycelist.grow(name, amount)
+  local colony, key = sym.mycelist.findcolony(name)
+  local now = getEpoch()
+  if not colony then
+    if amount &lt; 0 then return end
+    colony = {points = 0, stage = 0, nextloss = now + 15.4, mob = sym.mycelist.ismob(name)}
+    sym.mycelist.colonies[key] = colony
+  end
+  sym.mycelist.decay(colony)
+  local before = sym.mycelist.points(colony)
+  -- kept so a hit that fails can be taken back
+  colony.undo = {points = before, nextloss = colony.nextloss, exact = colony.exact, time = now}
+  colony.exact = false
+  if amount &gt; 0 then
+    colony.gain = amount * sym.mycelist.growthrate(name)
+    colony.points = math.min(100, before + colony.gain)
+    colony.nextloss = now + 15.4
+    colony.overdue = 0
+    if colony.stage == 0 then colony.landed = now end
+  else
+    colony.points = math.max(0, before + amount)
+    colony.spent = now
+  end
+  sym.mycelist.lastgrown = colony
+  if sym.mycelist.istarget(name) then sym.mycelist.showsoon() end
+end
+
+-- "Your spores fail to take hold"
+function sym.mycelist.undogrowth()
+  sym.mycelist.pending = nil
+  local last = sym.mycelist.lastinfected
+  if last and getEpoch() - last.time &lt;= 0.5 then
+    last.infection.count = last.infection.count - 1
+    if last.infection.count &lt;= 0 then sym.mycelist.infections[last.key] = nil end
+    sym.mycelist.lastinfected = nil
+  end
+  local colony = sym.mycelist.lastgrown
+  if not colony or not colony.undo or getEpoch() - colony.undo.time &gt; 0.5 then return end
+  colony.points = colony.undo.points
+  colony.nextloss = colony.undo.nextloss
+  colony.exact = colony.undo.exact
+  colony.landed = nil
+  colony.undo = nil
+end
+
+-- count an ability from its "You: ..." line
+function sym.mycelist.usedability(ability, name)
+  local my = sym.mycelist
+  my.startbuilder(ability, name)
+  if name and my.growth[ability] then
+    my.grow(name, my.growth[ability])
+  elseif name and my.spends[ability] then
+    my.grow(name, -my.spends[ability])
+  elseif my.areagrowth[ability] then
+    -- everyone here who already carries your colony. New hosts start with their first stage line
+    local here = {}
+    for _, player in pairs(sym.ui.roomplayers or {}) do here[#here + 1] = player.name end
+    for _, mob in pairs(sym.ui.roommobs or {}) do here[#here + 1] = mob.name end
+    local done = {}
+    for _, host in ipairs(here) do
+      local colony = my.findcolony(host)
+      if colony and not done[colony] then
+        done[colony] = true
+        my.grow(host, my.areagrowth[ability])
+      end
+    end
+  end
+end
+
+-- a stage line: the colony is now somewhere inside this stage
+function sym.mycelist.setstage(name, stage, shrank)
+  if stage == 0 then
+    sym.mycelist.dropcolony(name)
+    return
+  end
+  local colony, key = sym.mycelist.findcolony(name)
+  local now = getEpoch()
+  if not colony then
+    colony = {points = sym.mycelist.stagefloor[stage], stage = stage, nextloss = now + 15.4, mob = sym.mycelist.ismob(name)}
+    sym.mycelist.colonies[key] = colony
+  elseif shrank and now - (colony.spent or 0) &gt; 0.5 then
+    -- decay landed just now, so the clock is exact again
+    if colony.stage &gt; 0 and colony.points &gt;= sym.mycelist.stagefloor[colony.stage] then
+      colony.points = sym.mycelist.points(colony) - 5
+    end
+    colony.nextloss = now + 5.14
+  elseif stage == 1 and not shrank and colony.stage &gt; 0 then
+    -- a brand new colony, so what we remembered was an old one
+    colony.points = colony.gain or 1
+  end
+  colony.landed = nil
+  colony.overdue = 0
+  colony.stage = stage
+  colony.points = sym.mycelist.points(colony)
+  colony.exact = stage == 5
+end
+
+-- ASSAY gives the exact number
+function sym.mycelist.setcolony(name, points)
+  if points &lt;= 0 then
+    sym.mycelist.dropcolony(name)
+    return
+  end
+  local colony, key = sym.mycelist.findcolony(name)
+  if colony then
+    sym.mycelist.decay(colony)
+  else -- we never saw it grow, so the next loss can land at any moment
+    colony = {nextloss = getEpoch() + 5.14, mob = sym.mycelist.ismob(name)}
+    sym.mycelist.colonies[key] = colony
+  end
+  colony.points = points
+  colony.stage = points &gt;= 100 and 5 or math.floor(points / 25) + 1
+  colony.exact = true
+  colony.landed = nil
+  colony.overdue = 0
+  colony.undo = nil
+end
+
+-- the current target's entry in a list of colonies or infections
+function sym.mycelist.targetentry(list)
+  local names = sym.mycelist.targetnames()
+  for _, name in ipairs(names) do
+    if list[name] then return list[name] end
+  end
+  for key, entry in pairs(list) do
+    for _, name in ipairs(names) do
+      if key:find(name, 1, true) or name:find(key, 1, true) then return entry end
+    end
+  end
+end
+
+-- your colony on the current target, and whether that number is exact
+function sym.mycelist.coverage()
+  local found = sym.mycelist.targetentry(sym.mycelist.colonies)
+  if not found then return 0, true end
+  sym.mycelist.decay(found)
+  return sym.mycelist.points(found), found.exact, found.stage == 6
+end
+
+-- "~" marks an estimate, "+" means there was a colony before we started counting (ASSAY fixes that)
+function sym.mycelist.coveragetext()
+  local points, exact, unknown = sym.mycelist.coverage()
+  if unknown then return points .. '%+' end
+  return (exact and '' or '~') .. points .. '%'
+end
+
+-- likely Mycosis on the target now. With ahead, the fewest there can be that many seconds from now
+function sym.mycelist.mycosis(ahead)
+  local infection = sym.mycelist.targetentry(sym.mycelist.infections)
+  if not infection then return 0 end
+  return math.max(0, infection.count - sym.mycelist.mycosislost(infection, ahead) - sym.mycelist.mycosiscured(infection, ahead))
+end
+
+-- "~" marks an estimate
+function sym.mycelist.mycosistext()
+  local infection = sym.mycelist.targetentry(sym.mycelist.infections)
+  local exact = not infection or infection.exact and sym.mycelist.mycosislost(infection) == 0 and sym.mycelist.mycosiscured(infection) == 0
+  return (exact and '' or '~') .. sym.mycelist.mycosis()
+end
+
+-- is Spore Cloak due? Once asked for, keep asking until it lands, so a small heal doesn't swap it out of the queue
+function sym.mycelist.needcloak()
+  if sym.hunter.flags.sporecloak or not sym.mycelist.can('sporecloak') then return false end
+  if gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp &lt; 0.5 then sym.mycelist.cloakuntil = getEpoch() + 4 end
+  return getEpoch() &lt; (sym.mycelist.cloakuntil or 0)
 end
 
 -- Corrode (vulnerable) and Mycotoxin (trauma) stacks: up to three, for 30 seconds
 function sym.mycelist.addstack(aff)
   local stacks = sym.hunter.flags[aff] and sym.mycelist[aff] or 0
-  sym.mycelist[aff] = math.min(3, stacks + (sym.mycelist.colony &gt;= 100 and 2 or 1))
+  sym.mycelist[aff] = math.min(3, stacks + (sym.mycelist.coverage() &gt;= 100 and 2 or 1))
   sym.mycelist.cooldown(aff, 30)
 end
 
@@ -4970,14 +5643,15 @@ function sym.mycelist.stacks(aff)
 end
 
 function sym.mycelist.show()
-  cecho('\n&lt;green&gt; Colony&lt;white&gt;: &lt;b&gt;' .. sym.mycelist.colony .. '%&lt;/b&gt; &lt;magenta&gt;Fruit&lt;white&gt;: &lt;b&gt;' .. sym.mycelist.fruit() .. '&lt;/b&gt;')
+  cecho('\n&lt;green&gt; Colony&lt;white&gt;: &lt;b&gt;' .. sym.mycelist.coveragetext() .. '&lt;/b&gt; &lt;magenta&gt;Mycosis&lt;white&gt;: &lt;b&gt;' .. sym.mycelist.mycosistext() .. '&lt;/b&gt;')
 end
 
 function sym.mycelist.reset()
-  sym.mycelist.colony = 0
   sym.mycelist.hits = 0
   sym.mycelist.tough = false
-  sym.mycelist.fruitclock = nil
+  sym.mycelist.takesdamage = false
+  sym.mycelist.pending = nil
+  sym.mycelist.affuntil = {}
   for _, flag in ipairs({'infected', 'bleeding', 'vulnerable', 'trauma', 'slowed', 'taproot', 'contagion', 'rotsignal', 'clogged', 'festered'}) do
     sym.hunter.flags[flag] = false
     if sym.mycelist.timers[flag] then

@@ -616,7 +616,7 @@ send('ship disembark')</script>
 			<command></command>
 			<packageName></packageName>
 			<regex></regex>
-			<AliasGroup isActive="yes" isFolder="yes">
+			<AliasGroup isActive="no" isFolder="yes">
 				<name>a-b.e.a.s.t.</name>
 				<script></script>
 				<command></command>
@@ -761,7 +761,7 @@ if not flags.channeling then
   elseif not flags.dualshot and not flags.rails then
     attack('mwp dualshot ' .. target .. ' railshot railshot')
   -- hits everyone in the room who isn't an ally
-  elseif not flags.discharge then
+  elseif not flags.discharge and #sym.ui.roommobs == 1 then
     attack('suit discharge')
   elseif musc &gt;= 30 and not flags.combust and tonumber(vitals.pl) &gt;= 150 then
     attack('plasma combust ' .. target)
@@ -1518,7 +1518,7 @@ end</script>
 					<regex>^dega$</regex>
 				</Alias>
 			</AliasGroup>
-			<AliasGroup isActive="no" isFolder="yes">
+			<AliasGroup isActive="yes" isFolder="yes">
 				<name>a-nanoseer</name>
 				<script></script>
 				<command></command>
@@ -2134,16 +2134,16 @@ end</script>
 				<regex></regex>
 				<Alias isActive="yes" isFolder="no">
 					<name>bloom route</name>
-					<script>-- Fruit kill: 14 Fruit, then Bloom. Needs no subsystem damage, so mending doesn't stop it
+					<script>-- Mycosis kill: 14 Mycosis, then Bloom. Needs no subsystem damage, so mending doesn't stop it
 local target = sym.target
--- if we are off balance the command waits in the queue, so Fruit can rot before it lands
+-- if we are off balance the command waits in the queue, so Mycosis can rot before it lands
 local wait = tonumber(gmcp.Char.Vitals.bal) == 1 and 0.5 or 3.5
-if sym.mycelist.disabled.bloom or sym.mycelist.disabled.fruiting then
-  sym.echo('Bloom and Fruiting are still switched off. Once they are enabled in game, remove them from sym.mycelist.disabled in the "mycelist logic" script.')
+if sym.mycelist.disabled.bloom or sym.mycelist.disabled.mycosis then
+  sym.echo('Bloom and Mycosis are still switched off. Once they are enabled in game, remove them from sym.mycelist.disabled in the "mycelist logic" script.')
 elseif not sym.hunter.flags.channeling then
-  if sym.mycelist.fruit(wait) &gt;= 14 and sym.mycelist.can('bloom') then
+  if sym.mycelist.mycosis(wait) &gt;= 14 and sym.mycelist.can('bloom') then
     sym.hunter.send('infection bloom ' .. target)
-  elseif not sym.hunter.flags.sporecloak and sym.mycelist.can('sporecloak') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 50 then
+  elseif sym.mycelist.needcloak() then
     sym.hunter.send('symbiote sporecloak')
   elseif not sym.hunter.flags.regrowth and sym.mycelist.can('regrowth') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
     sym.hunter.send('symbiote regrowth')
@@ -2178,7 +2178,7 @@ end</script>
 					<name>colonize route</name>
 					<script>-- Colony kill: 100% colony, with 40% damage to both internal and wetwiring
 local target = sym.target
-local colony = sym.mycelist.colony
+local colony = sym.mycelist.coverage()
 local internal = sym.mycelist.damage('internal')
 local wetwiring = sym.mycelist.damage('wetwiring')
 local ready = colony &gt;= 100 and internal &gt;= 40 and wetwiring &gt;= 40
@@ -2188,7 +2188,7 @@ if not sym.hunter.flags.channeling then
     sym.hunter.send('cultivation assay ' .. target)
   elseif ready and sym.mycelist.can('colonize') then
     sym.hunter.send('cultivation colonize ' .. target)
-  elseif not sym.hunter.flags.sporecloak and sym.mycelist.can('sporecloak') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 50 then
+  elseif sym.mycelist.needcloak() then
     sym.hunter.send('symbiote sporecloak')
   elseif not sym.hunter.flags.regrowth and sym.mycelist.can('regrowth') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
     sym.hunter.send('symbiote regrowth')
@@ -2250,9 +2250,9 @@ end</script>
 					<name>health damage</name>
 					<script>-- straight health damage, every ability here is already enabled
 local target = sym.target
-local colony = sym.mycelist.colony
+local colony = sym.mycelist.coverage()
 if not sym.hunter.flags.channeling then
-  if not sym.hunter.flags.sporecloak and sym.mycelist.can('sporecloak') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 50 then
+  if sym.mycelist.needcloak() then
     sym.hunter.send('symbiote sporecloak')
   elseif not sym.hunter.flags.regrowth and sym.mycelist.can('regrowth') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
     sym.hunter.send('symbiote regrowth')
@@ -2286,7 +2286,7 @@ end</script>
 					<script>-- keep them here and slow them down
 local target = sym.target
 if not sym.hunter.flags.channeling then
-  if not sym.hunter.flags.sporecloak and sym.mycelist.can('sporecloak') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 50 then
+  if sym.mycelist.needcloak() then
     sym.hunter.send('symbiote sporecloak')
   elseif not sym.hunter.flags.regrowth and sym.mycelist.can('regrowth') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
     sym.hunter.send('symbiote regrowth')
@@ -2328,20 +2328,20 @@ end</script>
 					<script>-- group fights: grow a colony on everyone
 local target = sym.target
 if not sym.hunter.flags.channeling then
-  if not sym.hunter.flags.sporecloak and sym.mycelist.can('sporecloak') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 50 then
+  if sym.mycelist.needcloak() then
     sym.hunter.send('symbiote sporecloak')
   elseif not sym.hunter.flags.regrowth and sym.mycelist.can('regrowth') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
     sym.hunter.send('symbiote regrowth')
   elseif canmend then
     checkSystems()
-  elseif sym.mycelist.colony &gt;= 75 and not sym.hunter.flags.contagion and sym.mycelist.can('contagion') then
+  elseif sym.mycelist.coverage() &gt;= 75 and not sym.hunter.flags.contagion and sym.mycelist.can('contagion') then
     sym.hunter.send('infection contagion ' .. target)
   elseif sym.mycelist.can('puffball') then
     sym.hunter.send('infection puffball')
 -- sporeburst hits your allies too
 --  elseif not sym.hunter.flags.sporeburst and sym.mycelist.can('sporeburst') then
 --    sym.hunter.send('infection sporeburst')
-  elseif sym.mycelist.colony &lt; 75 and sym.mycelist.can('seed') then
+  elseif sym.mycelist.coverage() &lt; 75 and sym.mycelist.can('seed') then
     sym.hunter.send('cultivation seed ' .. target)
     send('assess ' .. target)
   elseif sym.mycelist.can('inoculate') then

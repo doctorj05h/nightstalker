@@ -1327,10 +1327,10 @@ send('ih')</script>
 						<string>^.+ shudders violently, its amber eyes brightening with an electrical surge.</string>
 						<string>^A bubble of light begins to form at the tip of a rogue mining drone's laser\.$</string>
 						<string>^.+ lets out a wailing screech at a pitch uncanny for so large a source\.$</string>
-						<string>^.+ starts to pulsate violently\, caustic yellow liquid trickling from its core\.$</string>
-						<string>^A low growl rumbles from .+\, and it restlessly claws at the ground before running towards .+ with violent intent\.$</string>
-						<string>^.+  attempts to fasten its front teeth into the flesh of you\.$</string>
-						<string>^A low growl rumbles from .+\, and it cracks its knuckles before running towards you with violent intent\..$</string>
+						<string>^.+ starts to pulsate violently, caustic yellow liquid trickling from its core\.$</string>
+						<string>^A low growl rumbles from .+, and it restlessly claws at the ground before running towards .+ with violent intent\.$</string>
+						<string>^.+ attempts to fasten its front teeth into the flesh of you\.$</string>
+						<string>^A low growl rumbles from .+, and it cracks its knuckles before running towards you with violent intent\..$</string>
 					</regexCodeList>
 					<regexCodePropertyList>
 						<integer>1</integer>
@@ -1466,7 +1466,7 @@ setTriggerStayOpen('info here gag', 0)</script>
 					</Trigger>
 				</Trigger>
 			</TriggerGroup>
-			<TriggerGroup isActive="yes" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+			<TriggerGroup isActive="no" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 				<name>oh-b.e.a.s.t.</name>
 				<script></script>
 				<triggerType>0</triggerType>
@@ -2082,7 +2082,7 @@ tempTimer(5, function() enemyEntangled = false end)</script>
 					</regexCodePropertyList>
 				</Trigger>
 			</TriggerGroup>
-			<TriggerGroup isActive="no" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+			<TriggerGroup isActive="yes" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 				<name>oh-nanoseer</name>
 				<script>limbrotation = limbrotation or 1</script>
 				<triggerType>0</triggerType>
@@ -3678,8 +3678,10 @@ sym.hunter.flags.overpower = false</script>
 				<regexCodePropertyList />
 				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 					<name>ability used</name>
-					<script>-- fester is the only colony ability without a line here, see the colony trigger
-sym.mycelist.lastused = getEpoch()</script>
+					<script>-- count what this ability does to the colony
+sym.mycelist.lastused = getEpoch()
+sym.mycelist.lastability = matches[2]
+sym.mycelist.usedability(matches[2], matches[3])</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>
 					<mStayOpen>0</mStayOpen>
@@ -3691,7 +3693,7 @@ sym.mycelist.lastused = getEpoch()</script>
 					<colorTriggerFgColor>#000000</colorTriggerFgColor>
 					<colorTriggerBgColor>#000000</colorTriggerBgColor>
 					<regexCodeList>
-						<string>^You: (?:Cultivation|Infection|Symbiote) \w+</string>
+						<string>^You: (?:Cultivation|Infection|Symbiote) (\w+)(?: -&gt; (.+)\.)?</string>
 					</regexCodeList>
 					<regexCodePropertyList>
 						<integer>1</integer>
@@ -3699,15 +3701,14 @@ sym.mycelist.lastused = getEpoch()</script>
 				</Trigger>
 				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 					<name>colony</name>
-					<script>if sym.mycelist.istarget(matches[2]) then
-  local before = sym.mycelist.colony
-  sym.mycelist.colony = tonumber(matches[3])
-  -- a jump of 10 with no ability line is fester. Decompose is next
-  if getEpoch() - (sym.mycelist.lastused or 0) &gt; 0.5 and sym.mycelist.colony &gt;= math.min(100, before + 10) then
-    sym.mycelist.cooldown('festered', 12)
+					<script>-- the colony reached a new stage. The estimate in "mycelist logic" fills in between these
+for _, stage in ipairs(sym.mycelist.stagelines) do
+  if matches[1]:find(stage[1], 1, true) then
+    sym.mycelist.setstage(matches[2], stage[2], stage[3])
+    break
   end
-  sym.mycelist.show()
-end</script>
+end
+if sym.mycelist.istarget(matches[2]) then sym.mycelist.showsoon() end</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>
 					<mStayOpen>0</mStayOpen>
@@ -3719,18 +3720,53 @@ end</script>
 					<colorTriggerFgColor>#000000</colorTriggerFgColor>
 					<colorTriggerBgColor>#000000</colorTriggerBgColor>
 					<regexCodeList>
-						<string>^Your colony on (.+) now covers (\d+)%\.$</string>
+						<string>^Your colony has begun establishing itself upon (.+)\.$</string>
+						<string>^Your colony's growth has taken a foothold upon (.+)\.$</string>
+						<string>^Your colony has spread deep into (.+)\.$</string>
+						<string>^Your colony has all but overrun (.+)\.$</string>
+						<string>^Your colony has completely consumed (.+)\.$</string>
+						<string>^Your colony begins to lose its hold on (.+)\.$</string>
+						<string>^Your colony has receded, but still runs deep in (.+)\.$</string>
+						<string>^Your colony has withered back to a foothold upon (.+)\.$</string>
+						<string>^Your colony is barely clinging to (.+)\.$</string>
+						<string>^The last of your colony on (.+) withers away\.$</string>
+					</regexCodeList>
+					<regexCodePropertyList>
+						<integer>1</integer>
+						<integer>1</integer>
+						<integer>1</integer>
+						<integer>1</integer>
+						<integer>1</integer>
+						<integer>1</integer>
+						<integer>1</integer>
+						<integer>1</integer>
+						<integer>1</integer>
+						<integer>1</integer>
+					</regexCodePropertyList>
+				</Trigger>
+				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+					<name>mycelist subsystem damage</name>
+					<script>sym.mycelist.subsystemhit(matches[2]:lower(), matches[3])</script>
+					<triggerType>0</triggerType>
+					<conditonLineDelta>0</conditonLineDelta>
+					<mStayOpen>0</mStayOpen>
+					<mCommand></mCommand>
+					<packageName></packageName>
+					<mFgColor>#ff0000</mFgColor>
+					<mBgColor>#ffff00</mBgColor>
+					<mSoundFile></mSoundFile>
+					<colorTriggerFgColor>#000000</colorTriggerFgColor>
+					<colorTriggerBgColor>#000000</colorTriggerBgColor>
+					<regexCodeList>
+						<string>^Subsystem Damage Dealt: \d+ (\w+), (.+)$</string>
 					</regexCodeList>
 					<regexCodePropertyList>
 						<integer>1</integer>
 					</regexCodePropertyList>
 				</Trigger>
 				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
-					<name>fruit</name>
-					<script>if sym.mycelist.istarget(matches[2]) then
-  sym.mycelist.setfruit(tonumber(matches[3]))
-  sym.mycelist.show()
-end</script>
+					<name>mycosis cascade</name>
+					<script>sym.mycelist.cascade()</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>
 					<mStayOpen>0</mStayOpen>
@@ -3742,7 +3778,67 @@ end</script>
 					<colorTriggerFgColor>#000000</colorTriggerFgColor>
 					<colorTriggerBgColor>#000000</colorTriggerBgColor>
 					<regexCodeList>
-						<string>^(.+) now bears (\d+) shared Fruit\.$</string>
+						<string>^Your colony feeds the infection, and it surges back\.$</string>
+					</regexCodeList>
+					<regexCodePropertyList>
+						<integer>1</integer>
+					</regexCodePropertyList>
+				</Trigger>
+				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+					<name>mycosis lost</name>
+					<script>sym.mycelist.lostmycosis(matches[2], not matches[3] or matches[3] == '')</script>
+					<triggerType>0</triggerType>
+					<conditonLineDelta>0</conditonLineDelta>
+					<mStayOpen>0</mStayOpen>
+					<mCommand></mCommand>
+					<packageName></packageName>
+					<mFgColor>#ff0000</mFgColor>
+					<mBgColor>#ffff00</mBgColor>
+					<mSoundFile></mSoundFile>
+					<colorTriggerFgColor>#000000</colorTriggerFgColor>
+					<colorTriggerBgColor>#000000</colorTriggerBgColor>
+					<regexCodeList>
+						<string>^(.+) has cured (some of )?the effects of Mycosis\.$</string>
+					</regexCodeList>
+					<regexCodePropertyList>
+						<integer>1</integer>
+					</regexCodePropertyList>
+				</Trigger>
+				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+					<name>attack failed</name>
+					<script>sym.mycelist.undogrowth()</script>
+					<triggerType>0</triggerType>
+					<conditonLineDelta>0</conditonLineDelta>
+					<mStayOpen>0</mStayOpen>
+					<mCommand></mCommand>
+					<packageName></packageName>
+					<mFgColor>#ff0000</mFgColor>
+					<mBgColor>#ffff00</mBgColor>
+					<mSoundFile></mSoundFile>
+					<colorTriggerFgColor>#000000</colorTriggerFgColor>
+					<colorTriggerBgColor>#000000</colorTriggerBgColor>
+					<regexCodeList>
+						<string>Your spores fail to take hold.</string>
+					</regexCodeList>
+					<regexCodePropertyList>
+						<integer>3</integer>
+					</regexCodePropertyList>
+				</Trigger>
+				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+					<name>affliction resisted</name>
+					<script>sym.mycelist.resisted(matches[2]:lower())</script>
+					<triggerType>0</triggerType>
+					<conditonLineDelta>0</conditonLineDelta>
+					<mStayOpen>0</mStayOpen>
+					<mCommand></mCommand>
+					<packageName></packageName>
+					<mFgColor>#ff0000</mFgColor>
+					<mBgColor>#ffff00</mBgColor>
+					<mSoundFile></mSoundFile>
+					<colorTriggerFgColor>#000000</colorTriggerFgColor>
+					<colorTriggerBgColor>#000000</colorTriggerBgColor>
+					<regexCodeList>
+						<string>^.+ resists the effects of (.+)\.$</string>
 					</regexCodeList>
 					<regexCodePropertyList>
 						<integer>1</integer>
@@ -3754,9 +3850,10 @@ end</script>
 sym.mycelist.assaying = false
 if sym.mycelist.istarget(matches[2]) then
   sym.mycelist.assaying = getEpoch()
-  sym.mycelist.colony = tonumber(matches[3])
-  sym.mycelist.setfruit(tonumber(matches[4]))
-end</script>
+end
+sym.mycelist.setcolony(matches[2], tonumber(matches[3]))
+sym.mycelist.setmycosis(matches[2], tonumber(matches[4]))
+sym.mycelist.showsoon()</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>
 					<mStayOpen>0</mStayOpen>
@@ -3768,7 +3865,7 @@ end</script>
 					<colorTriggerFgColor>#000000</colorTriggerFgColor>
 					<colorTriggerBgColor>#000000</colorTriggerBgColor>
 					<regexCodeList>
-						<string>^Your colony on (.+) covers (\d+)%\. The host bears (\d+) shared Fruit\.$</string>
+						<string>^Your colony on (.+) covers (\d+)%\. Shared Mycosis stacks: (\d+)\.$</string>
 					</regexCodeList>
 					<regexCodePropertyList>
 						<integer>1</integer>
@@ -3842,7 +3939,7 @@ end</script>
 				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="yes" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 					<name>germinate</name>
 					<script>-- one stack of bleeding wears off every 4.5 seconds
-local colony = sym.mycelist.colony
+local colony = sym.mycelist.coverage()
 sym.mycelist.cooldown('bleeding', 4.5 * (colony &gt;= 75 and 3 or colony &gt;= 50 and 2 or 1))</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>
@@ -4262,6 +4359,39 @@ end</script>
 					</regexCodePropertyList>
 				</Trigger>
 			</TriggerGroup>
+			<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+				<name>reported hunts</name>
+				<script>-- a row of the Reported Hunts list: click the code name to PATH TRACK it,
+-- and the class is coloured by the current look
+local name, class = matches[2], matches[4]
+local start = line:find(name, 1, true)
+selectSection(start - 1, #name)
+setLink([[send("path track ]] .. name .. [[")]], "PATH TRACK " .. name:upper())
+local hunts = sym.ui.theme and sym.ui.theme.hunts or {}
+local colour = hunts[class:lower()]
+if colour then
+  local r, g, b = colour:match("#(%x%x)(%x%x)(%x%x)")
+  selectSection(line:find(class .. "%s*$") - 1, #class)
+  setFgColor(tonumber(r, 16), tonumber(g, 16), tonumber(b, 16))
+end
+resetFormat()</script>
+				<triggerType>0</triggerType>
+				<conditonLineDelta>0</conditonLineDelta>
+				<mStayOpen>0</mStayOpen>
+				<mCommand></mCommand>
+				<packageName></packageName>
+				<mFgColor>#ff0000</mFgColor>
+				<mBgColor>#ffff00</mBgColor>
+				<mSoundFile></mSoundFile>
+				<colorTriggerFgColor>#000000</colorTriggerFgColor>
+				<colorTriggerBgColor>#000000</colorTriggerBgColor>
+				<regexCodeList>
+					<string>^([A-Z][A-Za-z]+-\d+)\s+(.+?)\s+(Betarch|Apex|Omega)\s*$</string>
+				</regexCodeList>
+				<regexCodePropertyList>
+					<integer>1</integer>
+				</regexCodePropertyList>
+			</Trigger>
 			<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="yes" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 				<name>wilderness mapping on</name>
 				<script>last_wilderness = gmcp.Room.Info.area
@@ -6786,7 +6916,7 @@ end</script>
 					</regexCodePropertyList>
 				</Trigger>
 			</TriggerGroup>
-			<TriggerGroup isActive="no" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+			<TriggerGroup isActive="yes" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 				<name>op-nanoseer</name>
 				<script></script>
 				<triggerType>0</triggerType>
@@ -7250,7 +7380,8 @@ tempTimer(
   function()
     enableTimer("frozen")
   end
-)</script>
+)
+sym.pvp.flags.enveloped = true</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>
 					<mStayOpen>0</mStayOpen>
@@ -7269,7 +7400,7 @@ tempTimer(
 					<regexCodePropertyList>
 						<integer>1</integer>
 						<integer>1</integer>
-						<integer>1</integer>
+						<integer>0</integer>
 					</regexCodePropertyList>
 				</Trigger>
 				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
@@ -8013,7 +8144,7 @@ end</script>
 					</regexCodePropertyList>
 				</Trigger>
 			</TriggerGroup>
-			<TriggerGroup isActive="yes" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+			<TriggerGroup isActive="no" isFolder="yes" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 				<name>op-b.e.a.s.t.</name>
 				<script></script>
 				<triggerType>0</triggerType>
@@ -8217,20 +8348,8 @@ tempTimer(
 				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 					<name>doused removed</name>
 					<script>sym.hunter.flags.doused = false
--- your own ignition: one ignition from 0 stacks scans as "heavily blazing" (3-4), so count it as 3.
--- suit examine corrects the count if this drifts.
-local IGNITE_STACKS = 3
-local function squash(s) return (tostring(s or ""):lower():gsub("%s", "")) end
-if target and squash(target) ~= "" and squash(matches[2]):find(squash(target), 1, true) then
-  sym.pvp.flags.blazingstacks = (sym.pvp.flags.blazingstacks or 0) + IGNITE_STACKS
-  -- the game follows this line with one subsystem hit per stack applied (after your burn's
-  -- thermal gun damage); those are counted here, so the subsystem trigger skips that many
-  sym.pvp.flags.ignitionburst = IGNITE_STACKS
-  tempTimer(2, function() sym.pvp.flags.ignitionburst = 0 end)
-  sym.pvp.flags.blazingstacks = math.min(20, sym.pvp.flags.blazingstacks) -- max 20 stacks
-  enableTimer('blazing') -- stacks wear off every 9s
-  cecho('\n&lt;red&gt; Currently Blazing\: ' .. sym.pvp.flags.blazingstacks .. '\n ')
-end</script>
+-- your own ignition: 3 stacks, counted as they land
+sym.blazing.ignite(matches[2])</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>
 					<mStayOpen>0</mStayOpen>
@@ -8305,15 +8424,9 @@ end</script>
 					<regexCodePropertyList />
 					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="yes" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 						<name>doused blaze</name>
-						<script>local burnee = matches[2]
--- compare without spaces on both sides so multi-word mob names match too
-local function squash(s) return (tostring(s or ""):lower():gsub("%s", "")) end
-if target and squash(target) ~= "" and squash(burnee):find(squash(target), 1, true) then
+						<script>if sym.blazing.istarget(matches[2]) then
   sym.hunter.flags.doused = false
-  sym.pvp.flags.blazingstacks = sym.pvp.flags.blazingstacks + 2
-  sym.pvp.flags.blazingstacks = math.min(20, sym.pvp.flags.blazingstacks) -- max 20 stacks
-  enableTimer('blazing') -- stacks wear off every 9s
-  cecho('\n&lt;red&gt; Currently Blazing\: ' .. sym.pvp.flags.blazingstacks .. '\n ')
+  sym.blazing.add(2)
 end</script>
 						<triggerType>0</triggerType>
 						<conditonLineDelta>0</conditonLineDelta>
@@ -8335,13 +8448,7 @@ end</script>
 					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="yes" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 						<name>blazing single stack</name>
 						<script>-- only counts when it's your target being burned
-local function squash(s) return (tostring(s or ""):lower():gsub("%s", "")) end
-if target and squash(target) ~= "" and squash(matches[2]):find(squash(target), 1, true) then
-  sym.pvp.flags.blazingstacks = sym.pvp.flags.blazingstacks + 1
-  sym.pvp.flags.blazingstacks = math.min(20, sym.pvp.flags.blazingstacks) -- max 20 stacks
-  enableTimer('blazing') -- stacks wear off every 9s
-  cecho('\n&lt;red&gt; Currently Blazing\: ' .. sym.pvp.flags.blazingstacks .. '\n ')
-end</script>
+if sym.blazing.istarget(matches[2]) then sym.blazing.add(1) end</script>
 						<triggerType>0</triggerType>
 						<conditonLineDelta>0</conditonLineDelta>
 						<mStayOpen>0</mStayOpen>
@@ -8360,17 +8467,143 @@ end</script>
 						</regexCodePropertyList>
 					</Trigger>
 					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+						<name>blazing own burn</name>
+						<script>sym.blazing.start('burn', matches[2])</script>
+						<triggerType>0</triggerType>
+						<conditonLineDelta>0</conditonLineDelta>
+						<mStayOpen>0</mStayOpen>
+						<mCommand></mCommand>
+						<packageName></packageName>
+						<mFgColor>#ff0000</mFgColor>
+						<mBgColor>#000000</mBgColor>
+						<mSoundFile></mSoundFile>
+						<colorTriggerFgColor>#000000</colorTriggerFgColor>
+						<colorTriggerBgColor>#000000</colorTriggerBgColor>
+						<regexCodeList>
+							<string>^You: Plasma Burn -&gt; (.+)\.$</string>
+							<string>^You fire a blast of super-heated plasma at (.+)\.$</string>
+						</regexCodeList>
+						<regexCodePropertyList>
+							<integer>1</integer>
+							<integer>1</integer>
+						</regexCodePropertyList>
+					</Trigger>
+					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+						<name>blazing own blade</name>
+						<script>-- wristblade, tear and twist, only while your plasmablade is on
+sym.blazing.start('blade', matches[2])</script>
+						<triggerType>0</triggerType>
+						<conditonLineDelta>0</conditonLineDelta>
+						<mStayOpen>0</mStayOpen>
+						<mCommand></mCommand>
+						<packageName></packageName>
+						<mFgColor>#ff0000</mFgColor>
+						<mBgColor>#000000</mBgColor>
+						<mSoundFile></mSoundFile>
+						<colorTriggerFgColor>#000000</colorTriggerFgColor>
+						<colorTriggerBgColor>#000000</colorTriggerBgColor>
+						<regexCodeList>
+							<string>^You: MWP (?:Wristblade|Tear|Twist) \(Plasma\) -&gt; (.+)\.$</string>
+							<string>^With servo-assisted might, you drive your plasma-engulfed wristblade into the .+? of (.+?)(?:, blazing| and twist it).+$</string>
+							<string>^You shred the .+? of (.+) with your plasma-engulfed wristblade, .+$</string>
+						</regexCodeList>
+						<regexCodePropertyList>
+							<integer>1</integer>
+							<integer>1</integer>
+							<integer>1</integer>
+						</regexCodePropertyList>
+					</Trigger>
+					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+						<name>blazing seared</name>
+						<script>-- envelop and firewall
+sym.blazing.start('seared', matches[2])</script>
+						<triggerType>0</triggerType>
+						<conditonLineDelta>0</conditonLineDelta>
+						<mStayOpen>0</mStayOpen>
+						<mCommand></mCommand>
+						<packageName></packageName>
+						<mFgColor>#ff0000</mFgColor>
+						<mBgColor>#000000</mBgColor>
+						<mSoundFile></mSoundFile>
+						<colorTriggerFgColor>#000000</colorTriggerFgColor>
+						<colorTriggerBgColor>#000000</colorTriggerBgColor>
+						<regexCodeList>
+							<string>^(.+) is seared by the nimbus of fiery plasma coating .+\.$</string>
+							<string>^(.+) is seared by flames as .+ passes through .+!$</string>
+						</regexCodeList>
+						<regexCodePropertyList>
+							<integer>1</integer>
+							<integer>1</integer>
+						</regexCodePropertyList>
+					</Trigger>
+					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+						<name>blazing resisted</name>
+						<script>sym.blazing.resisted(matches[2])</script>
+						<triggerType>0</triggerType>
+						<conditonLineDelta>0</conditonLineDelta>
+						<mStayOpen>0</mStayOpen>
+						<mCommand></mCommand>
+						<packageName></packageName>
+						<mFgColor>#ff0000</mFgColor>
+						<mBgColor>#000000</mBgColor>
+						<mSoundFile></mSoundFile>
+						<colorTriggerFgColor>#000000</colorTriggerFgColor>
+						<colorTriggerBgColor>#000000</colorTriggerBgColor>
+						<regexCodeList>
+							<string>^(.+) resists the effects of blazing\.$</string>
+						</regexCodeList>
+						<regexCodePropertyList>
+							<integer>1</integer>
+						</regexCodePropertyList>
+					</Trigger>
+					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+						<name>blazing own inferno</name>
+						<script>sym.blazing.infernos[gmcp.Room.Info.num] = true</script>
+						<triggerType>0</triggerType>
+						<conditonLineDelta>0</conditonLineDelta>
+						<mStayOpen>0</mStayOpen>
+						<mCommand></mCommand>
+						<packageName></packageName>
+						<mFgColor>#ff0000</mFgColor>
+						<mBgColor>#000000</mBgColor>
+						<mSoundFile></mSoundFile>
+						<colorTriggerFgColor>#000000</colorTriggerFgColor>
+						<colorTriggerBgColor>#000000</colorTriggerBgColor>
+						<regexCodeList>
+							<string>^You: Plasma Inferno\.$</string>
+							<string>^Unleashing an inferno of incineration, you set your surroundings ablaze\.$</string>
+						</regexCodeList>
+						<regexCodePropertyList>
+							<integer>1</integer>
+							<integer>1</integer>
+						</regexCodePropertyList>
+					</Trigger>
+					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+						<name>blazing inferno ended</name>
+						<script>sym.blazing.infernos[gmcp.Room.Info.num] = nil</script>
+						<triggerType>0</triggerType>
+						<conditonLineDelta>0</conditonLineDelta>
+						<mStayOpen>0</mStayOpen>
+						<mCommand></mCommand>
+						<packageName></packageName>
+						<mFgColor>#ff0000</mFgColor>
+						<mBgColor>#000000</mBgColor>
+						<mSoundFile></mSoundFile>
+						<colorTriggerFgColor>#000000</colorTriggerFgColor>
+						<colorTriggerBgColor>#000000</colorTriggerBgColor>
+						<regexCodeList>
+							<string>^The raging inferno consumes itself and stops burning</string>
+						</regexCodeList>
+						<regexCodePropertyList>
+							<integer>1</integer>
+						</regexCodePropertyList>
+					</Trigger>
+					<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 						<name>target cured blazing</name>
 						<script>-- "cured some of the effects" removes one stack; "cured the effects" clears it.
 -- Your own cures start with "You have cured", so they never match.
-local function squash(s) return (tostring(s or ""):lower():gsub("%s", "")) end
-if target and squash(target) ~= "" and squash(matches[2]):find(squash(target), 1, true) then
-  if line:find("cured some of the effects", 1, true) then
-    sym.pvp.flags.blazingstacks = math.max(0, (sym.pvp.flags.blazingstacks or 0) - 1)
-  else
-    sym.pvp.flags.blazingstacks = 0
-  end
-  cecho('\n&lt;red&gt; Currently Blazing\: ' .. sym.pvp.flags.blazingstacks .. '&lt;white&gt; (cured)\n ')
+if sym.blazing.istarget(matches[2]) then
+  sym.blazing.lost(not line:find("cured some of the effects", 1, true))
 end</script>
 						<triggerType>0</triggerType>
 						<conditonLineDelta>0</conditonLineDelta>
@@ -8431,8 +8664,9 @@ sym.pvp.flags.examining = nil
 local tiers = {
   ["lightly blazing"] = {1, 2},
   ["heavily blazing"] = {3, 4},
-  ["covered in blazing plasma"] = {5, 6},
-  ["completely engulfed in blazing plasma"] = {7, 20},
+  ["severely blazing"] = {5, 5},
+  ["covered in blazing plasma"] = {6, 7},
+  ["completely engulfed in blazing plasma"] = {8, 20},
 }
 local function squash(s) return (tostring(s or ""):lower():gsub("%s", "")) end
 if not (target and squash(target) ~= "" and squash(matches[2]):find(squash(target), 1, true)) then return end
@@ -8458,7 +8692,7 @@ end</script>
 						<colorTriggerFgColor>#000000</colorTriggerFgColor>
 						<colorTriggerBgColor>#000000</colorTriggerBgColor>
 						<regexCodeList>
-							<string>^The illumination also shows that (.+) is (lightly blazing|heavily blazing|covered in blazing plasma|completely engulfed in blazing plasma)</string>
+							<string>^The illumination also shows that (.+) is (lightly blazing|heavily blazing|severely blazing|covered in blazing plasma|completely engulfed in blazing plasma)</string>
 						</regexCodeList>
 						<regexCodePropertyList>
 							<integer>1</integer>
@@ -8905,7 +9139,7 @@ sym.hunter.flags.canrage = true</script>
 				</Trigger>
 				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="yes" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 					<name>bloom</name>
-					<script>sym.mycelist.fruitclock = nil</script>
+					<script>if sym.mycelist.targetnames()[1] then sym.mycelist.clearmycosis(sym.mycelist.targetnames()[1]) end</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>
 					<mStayOpen>0</mStayOpen>
@@ -8918,11 +9152,42 @@ sym.hunter.flags.canrage = true</script>
 					<colorTriggerBgColor>#000000</colorTriggerBgColor>
 					<regexCodeList>
 						<string>You: Infection Bloom -&gt;</string>
-						<string>The premature bloom collapses. You need 14 Fruit.</string>
 					</regexCodeList>
 					<regexCodePropertyList>
 						<integer>2</integer>
-						<integer>3</integer>
+					</regexCodePropertyList>
+				</Trigger>
+				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="yes" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+					<name>bloom failed</name>
+					<script>-- a failed Bloom eats one stack and turns it into 2 points of colony
+sym.mycelist.bloomfailed = getEpoch()
+local name = sym.mycelist.targetnames()[1]
+if name then
+  local count = 14 - tonumber(matches[2])
+  sym.mycelist.setmycosis(name, count)
+  if count == 1 then
+    sym.mycelist.clearmycosis(name)
+  elseif count &gt; 1 then
+    local infection = sym.mycelist.findcolony(name, sym.mycelist.infections)
+    infection.count = count - 1
+  end
+  if count &gt; 0 then sym.mycelist.grow(name, 2) end
+end</script>
+					<triggerType>0</triggerType>
+					<conditonLineDelta>0</conditonLineDelta>
+					<mStayOpen>0</mStayOpen>
+					<mCommand></mCommand>
+					<packageName></packageName>
+					<mFgColor>#ff00ff</mFgColor>
+					<mBgColor>#000000</mBgColor>
+					<mSoundFile></mSoundFile>
+					<colorTriggerFgColor>#000000</colorTriggerFgColor>
+					<colorTriggerBgColor>#000000</colorTriggerBgColor>
+					<regexCodeList>
+						<string>^The premature bloom collapses\. You needed 14 Mycosis stacks and were (\d+) short</string>
+					</regexCodeList>
+					<regexCodePropertyList>
+						<integer>1</integer>
 					</regexCodePropertyList>
 				</Trigger>
 				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
@@ -9432,6 +9697,7 @@ cechoLink("&lt;yellow&gt;(Path Track)",[[send("path track ]]..multimatches[2][3]
 					<script>if sym.freeze and sym.freeze.onDamage then sym.freeze.onDamage(matches[2], matches[3]) end
 deleteLine()
 sym.hunter.flags.lastdamage = matches[3]..' '..matches[4]
+sym.blazing.damagedealt(sym.hunter.flags.lastdamage)
 cecho("\n&lt;orange&gt;Damage Dealt&lt;white&gt;: &lt;gold&gt;&lt;b&gt;"..matches[2].. "&lt;/b&gt;&lt;khaki&gt; " ..matches[3].."&lt;white&gt; - &lt;medium_sea_green&gt;"..matches[4])
 if matches[3] == "electric" then
   sym.pvp.currentstatic = tonumber(sym.pvp.currentstatic) + (matches[2] * .1)
@@ -9496,21 +9762,8 @@ end
 end
 end
 
--- the hits that follow your ignition (after your burn's thermal gun damage) were already counted there
-local burstHit = false
-if isTarget and (sym.pvp.flags.ignitionburst or 0) &gt; 0 and sym.hunter.flags.lastsubsys == "muscular" and sym.hunter.flags.lastdamage == 'thermal gun' then
-  sym.pvp.flags.ignitionburst = sym.pvp.flags.ignitionburst - 1
-  burstHit = true
-end
--- only hits on your target add a blazing stack
-if isTarget and not burstHit and sym.hunter.flags.subsysdealt &lt; 100 and sym.hunter.flags.lastsubsys == "muscular" and (sym.hunter.flags.lastdamage == 'thermal gun' or sym.hunter.flags.lastdamage == 'thermal tech' or sym.hunter.flags.lastdamage == 'thermal melee') then
-  sym.pvp.flags.blazingstacks = sym.pvp.flags.blazingstacks + 1
-  sym.pvp.flags.blazingstacks = math.min(20, sym.pvp.flags.blazingstacks) -- max 20 stacks
-  enableTimer('blazing') -- stacks wear off every 9s
-  cecho('\n&lt;red&gt; Currently Blazing\: ' .. sym.pvp.flags.blazingstacks .. '&lt;orange&gt; Burns&lt;white&gt;:&lt;yellow&gt; '..sym.pvp.flags.burns)
-end
-
-</script>
+-- see the blazing logic script
+sym.blazing.subsystemhit(matches[3], matches[4], sym.hunter.flags.lastdamage)</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>
 					<mStayOpen>0</mStayOpen>
@@ -9559,10 +9812,12 @@ else
   elseif class == "B.E.A.S.T." then
     sym.hunter.flags.combust = false
     sym.hunter.flags.doused = false
+    sym.blazing.reset()
     sym.pvp.flags.blazingstacks = 0
     sym.pvp.flags.burns = sym.pvp.flags.burns or 0
     cecho('\n&lt;red&gt; Currently Blazing\: ' .. sym.pvp.flags.blazingstacks .. '\n ')
   elseif class == "Mycelist" then
+    sym.mycelist.targetname = matches[2]
     sym.mycelist.reset()
   else
   end
