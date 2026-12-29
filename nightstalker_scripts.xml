@@ -3955,8 +3955,8 @@ end</script>
     else
       if not sym.hunter.flags.embraced and sym.haveskill('Embrace', 'Voidism') and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
         sym.hunter.send('void embrace')
---      elseif #sym.ui.roommobs &gt; 1 and not sym.hunter.flags.speedup and not sym.hunter.flags.speeduproom then
---        sym.hunter.send('oblivion speedup')
+      elseif #sym.ui.roommobs &gt; 1 and not sym.hunter.flags.speedup and not sym.hunter.flags.speeduproom then
+        sym.hunter.send('oblivion speedup')
       elseif sym.hunter.bot and tonumber(gmcp.Char.Vitals.nn) &gt; 70 then
       expandAlias('frenzy')      
       sym.hunter.send('nano zap '..target)

@@ -1690,7 +1690,7 @@ tempTimer(24, [[sym.hunter.send('oblivion negation')]])</script>
   end</script>
 					<command></command>
 					<packageName></packageName>
-					<regex>^swarm$</regex>
+					<regex>^mindd$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
 					<name>limbdrain</name>

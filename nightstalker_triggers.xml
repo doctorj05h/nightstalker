@@ -5627,6 +5627,7 @@ cecho('\n&lt;blue:black&gt;Astromechs:&lt;white&gt; In transit to the &lt;yellow
 xenoMobsList =
   {
     ["a ruby-plumed eskama"] = {loc = "The Locorin Swamp", vnum = "4139"},
+    ["a weakly thrashing heik-il vine"] = {loc = "Lowtown, a slum of Narisiriz", vnum = "1751"},
     ["a scruffy stray goredog"] = {loc = "Zephyr, a colony on Selubir", vnum = "5947"},
     ["a snarling goredog"] = {loc = "Zephyr, a colony on Selubir", vnum = "5947"},
     ["a water skipper"] = {loc = "Mirror Lake", vnum = "2571"},
