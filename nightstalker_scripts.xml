@@ -4066,7 +4066,7 @@ end</script>
 sym.hunter.fury = fury
 
 -- Costs are percentages. Never infer the scale of the raw rg field.
-local staleRage
+local staleRage, balanced
 function fury.ragePercent()
   local value = (gmcp.Char.Vitals or {}).formatrg
   if type(value) ~= 'string' or value == staleRage then return 0 end
@@ -4080,6 +4080,7 @@ end
 -- instead of subtracting a fixed amount or spending the previous reading.
 function fury.onVitals()
   staleRage = nil
+  balanced = nil
 end
 sym.registerevent('fury vitals', 'gmcp.Char.Vitals', 'sym.hunter.fury.onVitals')
 
@@ -4397,9 +4398,38 @@ function fury.cancel()
   pending = nil
 end
 
+-- The stance only changes 1.5s after a Blade, so an attack typed off balance
+-- can't pick its Blade yet. Hold the route here instead of the game's queue.
+local held, clearing
+local function hold(route, rageRoute)
+  if not held then
+    clearing = true
+    send('clearqueue', false)
+  end
+  held = { route = route, rageRoute = rageRoute }
+  sym.echo('Fury ' .. route .. ' waiting for balance')
+end
+
+function fury.onBalance()
+  local nextAttack = held
+  held = nil
+  balanced = true -- this line arrives before the updated vitals
+  fury.cancel()
+  if nextAttack and gmcp.Char.Status.class == 'Fury' then
+    fury.attack(nextAttack.route, nextAttack.rageRoute)
+  end
+end
+
+-- As in the game's queue, the latest command replaces the one waiting.
+function fury.queueChanged(cleared)
+  if cleared and clearing then clearing = nil return end
+  held = nil
+end
+
 function fury.endCombat()
   fury.cancel()
   fury.combatEnded = true
+  held = nil
   foe = nil
   sym.hunter.flags.channeling = false
   sym.hunter.flags.canrage = false
@@ -4445,7 +4475,11 @@ function fury.followUp()
     return true
   end
   local ability = fury.chooseRage(hit.route, hit.blade, target)
-  if not ability then fury.cancel() return true end
+  if not ability then
+    fury.cancel()
+    sym.echo('Rage skipped at ' .. fury.ragePercent() .. '% after ' .. hit.blade)
+    return true
+  end
   local selfOnly = ability == 'berserk' or ability == 'resistant' or ability == 'unstoppable'
     or ability == 'overpower' or ability == 'airflip' or ability == 'airleap' or ability == 'judgement'
     or ability:match('^position ')
@@ -4493,6 +4527,11 @@ function fury.attack(route, rageRoute)
     end
     return
   end
+  if not balanced and tostring(vitals.bal) == '0' then
+    -- The hunting balance trigger already restarts its own attacks.
+    if route ~= 'hunt' or not sym.checkmodule('Hunting') then hold(route, rageRoute) end
+    return
+  end
   local threshold = (route == 'bl1' or route == 'bl3') and 71 or 75
   if not flags.suffused and vitals.hp / vitals.maxhp * 100 &lt; threshold then
     return sym.hunter.send('suffuse')
@@ -4513,7 +4552,7 @@ end
 sym.hunter.class['Fury'] = function()
   fury.attack('hunt')
 end</script>
-					<eventHandlerList></eventHandlerList>
+					<eventHandlerList />
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>mycelist</name>

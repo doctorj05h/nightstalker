@@ -709,6 +709,19 @@ local function attack(cmd)
   send('assess ' .. target)
 end
 
+-- how many players (besides me) and targetable mobs are in the room
+local function roomTargets()
+  local me = gmcp.Char.Status.name:lower()
+  local count = 0
+  for _, player in ipairs(sym.ui.roomplayers or {}) do
+    if player.name:lower() ~= me then count = count + 1 end
+  end
+  for _, mob in ipairs(sym.ui.roommobs or {}) do
+    if not mob.attrib:find('x', 1, true) then count = count + 1 end
+  end
+  return count
+end
+
 -- damage dealt so far, in percent (the tracker counts down from 10000 and can't see the target mending)
 local subs = sym.pvp.flags.enemysubsystems or {}
 local musc = math.min(100, (10000 - (subs.muscular or 10000)) / 100)
@@ -760,8 +773,8 @@ if not flags.channeling then
     attack('suit pound ' .. target)
   elseif not flags.dualshot and not flags.rails then
     attack('mwp dualshot ' .. target .. ' railshot railshot')
-  -- hits everyone in the room who isn't an ally
-  elseif not flags.discharge and #sym.ui.roommobs == 1 then
+  -- hits everyone in the room who isn't an ally, so only use it on a lone target
+  elseif not flags.discharge and roomTargets() == 1 then
     attack('suit discharge')
   elseif musc &gt;= 30 and not flags.combust and tonumber(vitals.pl) &gt;= 150 then
     attack('plasma combust ' .. target)
@@ -1518,7 +1531,7 @@ end</script>
 					<regex>^dega$</regex>
 				</Alias>
 			</AliasGroup>
-			<AliasGroup isActive="yes" isFolder="yes">
+			<AliasGroup isActive="no" isFolder="yes">
 				<name>a-nanoseer</name>
 				<script></script>
 				<command></command>
@@ -1739,7 +1752,7 @@ end</script>
 					<regex>^kill</regex>
 				</Alias>
 			</AliasGroup>
-			<AliasGroup isActive="no" isFolder="yes">
+			<AliasGroup isActive="yes" isFolder="yes">
 				<name>a-fury</name>
 				<script></script>
 				<command></command>
