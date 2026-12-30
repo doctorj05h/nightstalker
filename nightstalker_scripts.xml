@@ -1938,7 +1938,8 @@ function sym.ui.update_mindsim()
   elseif class == 'Scoundrel' then
     sym.ui.bullets:setValue(tonumber(gmcp.Char.Vitals.bl), tonumber(gmcp.Char.Vitals.maxbl or 8), 'Bullets: ' .. gmcp.Char.Vitals.formatbl)
   elseif class == 'Fury' then
-    sym.ui.rage:setValue(tonumber(gmcp.Char.Vitals.rg), 1000, 'Rage: ' .. gmcp.Char.Vitals.formatrg)
+    local percent = sym.hunter.fury.ragePercent()
+    sym.ui.rage:setValue(percent, 100, string.format('Rage: %.2f%%', percent))
   -- these gauges only exist if you logged in as a Mycelist
   elseif class == 'Mycelist' and sym.ui.spores then
     local vitals = gmcp.Char.Vitals
@@ -2734,6 +2735,7 @@ function sym.ui.gmcpcharitemsremove()
     for key, item in ipairs(sym.ui.roomitems) do
       if item.id == list.item.id then
         table.remove(sym.ui.roomitems, key)
+        if sym.hunter.fury then sym.hunter.fury.onRemove(item.id) end
         if item.id == sym.target then
           sym.targetindex = 0
         end
@@ -2794,6 +2796,11 @@ end
 function sym.ui.gmcpiretargetset()
   sym.target = gmcp.IRE.Target.Set
   sym.ui.update_room()
+  if sym.hunter.fury then
+    sym.hunter.fury.combatEnded = false
+    sym.hunter.fury.trackTarget()
+    if sym.hunter.fury.followUp() then return end
+  end
 
   if sym.checkmodule('Hunting') and gmcp.Char.Vitals.bal == '1' then
     sym.hunter.class[gmcp.Char.Status.class](sym.target)
@@ -3758,6 +3765,7 @@ end</script>
 				<packageName></packageName>
 				<script>sym.hunter.system = {
   start = function()
+    sym.hunter.fury.combatEnded = false
     enableTrigger('hunting balance')
 
     sym.setmodule('Hunting', true)
@@ -3770,6 +3778,7 @@ end</script>
     end
   end,
   stop = function()
+    sym.hunter.fury.cancel()
     disableTrigger('hunting balance')
 
     sym.setmodule('Hunting', false)
@@ -3806,6 +3815,7 @@ end</script>
   end,
 
   ['Fury'] = function()
+    if matches and matches[2] then sym.hunter.fury.onKill() else sym.hunter.fury.cancel() end
   end,
 
   ['Mycelist'] = function()
@@ -4052,78 +4062,458 @@ end</script>
 				<Script isActive="yes" isFolder="no">
 					<name>fury</name>
 					<packageName></packageName>
-					<script>sym.hunter.class['Fury'] = function()
-  local target = sym.target
-  local stance = gmcp.Char.Vitals.st:lower()
-  local rage = tonumber(gmcp.Char.Vitals.rg)
-    if sym.hunter.flags.channeling then
-      sym.hunter.send('fever')
-    else
---if not sym.hunter.flags.suffused and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
---  sym.hunter.send("suffuse")
--- elseif sym.haveskill('Burn', 'Fulmination') then
---  sym.hunter.send("kith burn " .. target)
--- else
---   sym.hunter.send("kill " .. target)
---   end
---end
-        
--- for later when you have all yours skills, one way to do a bashing route for fury
-  
-     if
-        not sym.hunter.flags.suffused and
-        ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75 then
-        sym.hunter.send("suffuse")
-      elseif sym.hunter.flags.unstoppable == true and sym.hunter.flags.overpower == false then
-        local to_combo =
-          {
-            ['symmetry'] = 'combo gutrend overpower',
-            ['flare'] = 'combo wound overpower',
-            ['eruption'] = 'combo rupture overpower',
-          }
-        sym.hunter.send(to_combo[stance] .. ' ' .. target)
-      else
-        if sym.hunter.flags.unstoppable == true then
-          local to_combo =
-            {
-              ['symmetry'] = 'combo gutrend slice',
-              ['flare'] = 'combo wound slice',
-              ['eruption'] = 'combo rupture slice',
-            }
-          sym.hunter.send(to_combo[stance] .. ' ' .. target)
-        else
-          if sym.hunter.flags.unstoppableready == true then
-            local to_combo =
-              {
-                ['symmetry'] = 'combo gutrend unstoppable',
-                ['flare'] = 'combo wound unstoppable',
-                ['eruption'] = 'combo hypertension unstoppable',
-              }
-            sym.hunter.send(to_combo[stance] .. ' ' .. target)
-         else
-            if not sym.hunter.flags.berserk and rage &gt; 10 then
-              local to_combo =
-               {
-                 ['symmetry'] = 'combo gutrend berserk',
-                  ['flare'] = 'combo wound deepstrike',
-                  ['eruption'] = 'combo rupture berserk',
-                }
-             sym.hunter.send(to_combo[stance] .. ' ' .. target)
-            else
-              local to_combo =
-                {
-                 ['symmetry'] = 'combo gutrend flyinglash',
-                 ['flare'] = 'combo wound deepstrike',
-                  ['eruption'] = 'combo rupture flyinglash',
-               }
-            sym.hunter.send(to_combo[stance] .. ' ' .. target)
-           end
-         end
-      end
-      end
+					<script>local fury = { rageDelay = 0.5 }
+sym.hunter.fury = fury
+
+-- Costs are percentages. Never infer the scale of the raw rg field.
+local staleRage
+function fury.ragePercent()
+  local value = (gmcp.Char.Vitals or {}).formatrg
+  if type(value) ~= 'string' or value == staleRage then return 0 end
+  local number = value:match('^%s*(%d+%.?%d*)%%%s*$')
+  local percent = tonumber(number)
+  if not percent or percent &gt; 100 then return 0 end
+  return percent
 end
+
+-- Decay text can arrive before the prompt. Wait for the server's value
+-- instead of subtracting a fixed amount or spending the previous reading.
+function fury.onVitals()
+  staleRage = nil
+end
+sym.registerevent('fury vitals', 'gmcp.Char.Vitals', 'sym.hunter.fury.onVitals')
+
+-- The blade determines which Rage abilities are available during the transition.
+local transitions = {
+  gutrend = 'flare', rupture = 'flare', hypertension = 'flare',
+  bloodburn = 'flare', bloodsinge = 'flare',
+  wound = 'eruption', sear = 'symmetry',
+  swiftcut = 'ember', barrage = 'ember', heartrend = 'ember',
+  assail = 'blaze', legspike = 'symmetry',
+  flamebound = 'ember', cleave = 'flare',
+}
+
+local function muscular(route)
+  return route == 'ml1' or route == 'ml2' or route == 'hr'
+end
+
+-- Keep Fury estimates separate from the shared subsystem totals, which also
+-- receive splash damage to other enemies. Damage is in hundredths of a percent.
+local foe
+function fury.trackTarget()
+  local id = tostring(sym.target or '')
+  if not foe or foe.id ~= id or foe.room ~= gmcp.Room.Info.num then
+    foe = { id = id, room = gmcp.Room.Info.num, muscular = 0, internal = 0, m = 0, i = 0, effects = {}, uncertain = {} }
+  end
+  return foe
+end
+
+local function sameName(a, b)
+  local function clean(s)
+    return (tostring(s or ''):lower():gsub('%s+', ' '):gsub('[%. ]+$', ''))
+  end
+  return clean(a) ~= '' and clean(a) == clean(b)
+end
+
+local function currentEnemy(name)
+  local t = fury.trackTarget()
+  if t.id == '' or t.id == '0' then return false end
+  if sameName(t.id, name) then return true end
+  if not tonumber(t.id) then return false end
+  for _, mob in pairs(sym.ui.roommobs or {}) do
+    if tostring(mob.id) == t.id then return sameName(mob.name, name) end
+  end
+  return sameName(t.name, name)
+end
+
+function fury.damage(system, amount, name)
+  if system ~= 'muscular' and system ~= 'internal' then return end
+  if not currentEnemy(name) then return end
+  foe[system] = math.min(10000, foe[system] + tonumber(amount) * 0.95)
+end
+
+-- A Blade echo predicts a malady. Damage alone (including Twist and
+-- Deepstrike) doesn't identify one. Keep repeated stacks under one name.
+local bladeEffects = {
+  wound = 'bleeding', rupture = 'bleeding', hypertension = 'hypertension',
+  drive = 'winded', rend = 'hypertension',
+  assail = 'damagedarm', sweep = 'damagedleg', sting = 'weakarms',
+  barrage = 'weaklegs', raindown = 'weaklegs', hew = 'weakknees',
+}
+local systems = {
+  bleeding = 'i', hypertension = 'i', winded = 'i',
+  damagedarm = 'm', damagedleg = 'm', weakarms = 'm', weaklegs = 'm', weakknees = 'm',
+}
+
+local function effectKey(name)
+  local key = name:lower():gsub('[^a-z]', ''):gsub('left', ''):gsub('right', '')
+  return ({weakenedlegs='weaklegs', weakenedarms='weakarms', damagedarms='damagedarm',
+    damagedlegs='damagedleg', armdamage='damagedarm', legdamage='damagedleg'})[key] or key
+end
+
+-- After a mismatch the identities of the surviving effects are uncertain.
+-- Fresh hits establish a lower bound even if an old candidate was still listed.
+local function refreshMinimum(t, system)
+  local known = 0
+  for key in pairs(t.effects) do
+    if systems[key] == system and not t.uncertain[key] then known = known + 1 end
+  end
+  t[system] = math.max(t[system], known)
+end
+
+local function changeEffect(t, key, stacks, uncertain)
+  local system = systems[key]
+  local old = t.effects[key] or 0
+  if stacks &gt; 0 then
+    t.effects[key] = stacks
+    if old == 0 then t[system] = t[system] + 1 end
+  else
+    t.effects[key] = nil
+    if old &gt; 0 or t.manual then t[system] = math.max(0, t[system] - 1) end
+  end
+  t.uncertain[key] = stacks &gt; 0 and uncertain or nil
+  refreshMinimum(t, system)
+  t.check = 'estimated'
+end
+
+local function predictEffect(ability, name)
+  local key = bladeEffects[ability]
+  if not key or not currentEnemy(name) then return end
+  local t = foe
+  local before = t.effects[key] or 0
+  local attempt = { key = key, before = before, uncertain = t.uncertain[key], count = t[systems[key]] }
+  t.attempt = attempt
+  changeEffect(t, key, key == 'bleeding' and not attempt.uncertain and before + 1 or 1)
+  -- A later resistance (e.g. another attacker's) must not undo an old hit.
+  tempTimer(1, function() if t.attempt == attempt then t.attempt = nil end end)
+end
+
+function fury.effectEvent(name, action, effect)
+  local key = effectKey(effect)
+  if not systems[key] or not currentEnemy(name) then return end
+  local t = foe
+  if action == 'resists' then
+    if not t.attempt or t.attempt.key ~= key then return end
+    local a = t.attempt
+    changeEffect(t, key, a.before, a.uncertain)
+    t[systems[key]] = math.min(t[systems[key]], a.count)
+  elseif action == 'has cured some of' then
+    changeEffect(t, key, math.max(0, (t.effects[key] or 0) - 1), t.uncertain[key])
+  else
+    changeEffect(t, key, 0)
+  end
+  if t.attempt and t.attempt.key == key then t.attempt = nil end
+end
+
+-- Judgement belongs to the Fury. Its six reports can span several targets.
+local judgement = { enabled = true, left = 0 }
+
+function fury.setJudgement(mode)
+  judgement.enabled = mode == 'on'
+  sym.echo('Heartrend auto Judgement ' .. mode)
+end
+
+function fury.judgementStarted()
+  judgement.left = 6
+end
+
+function fury.judgementReport(line)
+  judgement.left = math.max(0, judgement.left - 1)
+  local name, muscles, internals, count = line:match(
+    "^Your enhanced battle instincts tell you that (.-)'s muscles are (.-), internals are (.-), and .- suffers? from (%w+) related effects?%.")
+  count = count == 'no' and 0 or tonumber(count)
+  if not count or not currentEnemy(name) then return end
+  local t = foe
+  t.report = { muscles = muscles, internals = internals, count = count }
+  local missing = t.m + t.i - count
+  if count == 0 then
+    t.effects, t.m, t.i, t.manual, t.attempt = {}, 0, 0, nil, nil
+    t.uncertain = {}
+    t.check = 'clear'
+  elseif missing &gt; 0 then
+    -- Any missing effect could belong to either system. Use the minimum
+    -- remaining count for each, keeping names only as possible cure matches.
+    t.m = math.max(0, t.m - missing)
+    t.i = math.max(0, t.i - missing)
+    for key in pairs(t.effects) do t.uncertain[key] = true end
+    t.check = 'reduced to conservative counts'
+  elseif missing &lt; 0 then
+    t.check = (-missing) .. ' unassigned'
+  else
+    t.check = 'total matches'
+  end
+end
+
+local function needed(count)
+  return math.max(2000, 6000 - 1000 * count)
+end
+
+function fury.deficits()
+  local t = fury.trackTarget()
+  return math.max(0, needed(t.m) - t.muscular), math.max(0, needed(t.i) - t.internal)
+end
+
+function fury.status(m, i, md, id)
+  local t = fury.trackTarget()
+  if t.id == '' or t.id == '0' then return sym.echo('Select a target first.') end
+  if m and i then
+    t.m, t.i, t.effects, t.uncertain = m, i, {}, {}
+    t.manual, t.attempt, t.check = true, nil, 'manual'
+    if md and id then t.muscular, t.internal = md * 100, id * 100 end
+  end
+  local mus, int = fury.deficits()
+  local state = 'building'
+  if mus == 0 and int == 0 then
+    state = gmcp.Char.Vitals.st:lower() == 'blaze' and 'ready' or 'need Blaze'
+  end
+  sym.echo(string.format('Heartrend %s | estimated damage M %.2f/%.0f%% (%d) I %.2f/%.0f%% (%d) | %s',
+    t.id, t.muscular/100, needed(t.m)/100, t.m, t.internal/100, needed(t.i)/100, t.i, state))
+  local names = {}
+  for key, stacks in pairs(t.effects) do
+    names[#names + 1] = systems[key]:upper() .. ' ' .. key .. (stacks &gt; 1 and ' x' .. stacks or '')
+      .. (t.uncertain[key] and '?' or '')
+  end
+  table.sort(names)
+  sym.echo('Tracked candidates | ' .. (#names &gt; 0 and table.concat(names, ', ') or 'none')
+    .. ' | ' .. (t.check or 'estimated'))
+  sym.echo(string.format('Judgement | auto %s | %d reports left', judgement.enabled and 'on' or 'off', judgement.left))
+  if t.report then
+    sym.echo(string.format('Last report | M %s | I %s | %d effects combined',
+      t.report.muscles, t.report.internals, t.report.count))
+  end
+end
+
+-- Build internals first from Symmetry. Finish the current branch if it still
+-- needs damage, then cross via Wound/Airleap or Assail/Airflip.
+local function heartBlade(stance)
+  local mus, int = fury.deficits()
+  if stance == 'blaze' then return mus == 0 and int == 0 and 'heartrend' or 'barrage' end
+  if stance == 'ember' then return 'assail' end
+  if stance == 'flare' then return 'wound' end
+  if stance == 'eruption' then return 'hypertension' end
+  if stance == 'symmetry' then return int &gt; 0 and 'gutrend' or 'swiftcut' end
+end
+
+local function heartRage(stance, flags, rage, target)
+  local mus, int = fury.deficits()
+  if flags.unstoppable and rage &gt;= 15 then
+    if mus == 0 and int == 0 and stance ~= 'blaze' then return 'position blaze' end
+    if mus &gt; 0 or int &gt; 0 then
+      if target and judgement.enabled and judgement.left == 0 then return 'judgement' end
+      return 'twist'
+    end
+  end
+  if stance == 'eruption' and int == 0 and rage &gt;= 10 then return 'airleap' end
+  if stance == 'blaze' and mus == 0 and int &gt; 0 and rage &gt;= 10 then return 'airflip' end
+  if not flags.unstoppable and flags.unstoppableready and rage &gt;= 20 then return 'unstoppable' end
+  return ({flare='flyinglash', eruption='deepstrike', ember='upperlash', blaze='rend', symmetry='strike'})[stance]
+end
+
+local pending
+function fury.assessed(name, condition)
+  local hit = pending
+  if not hit or not hit.confirmed or hit.target ~= tostring(sym.target) or not currentEnemy(name) then return end
+  if condition == 'dead' then return fury.onRemove(hit.target) end
+  local info = gmcp.IRE.Target.Info or {}
+  if info.id and tostring(info.id) ~= hit.target then return end
+  hit.hp = tonumber(tostring(info.hpperc or ''):match('^([%d.]+)'))
+end
+
+local function throwDirection(hit, target)
+  if hit.hunting or sym.checkmodule('Hunting') or hit.target ~= tostring(target) then return end
+  if not hit.hp or hit.hp &lt;= 0 or hit.hp &gt;= 30 then return end
+  if not sym.hunter.flags.unstoppable or fury.ragePercent() &lt; 15 then return end
+  local exits = gmcp.Room.Info.exits or {}
+  local dirs = {}
+  for dir, destination in pairs(exits) do
+    if destination and type(dir) == 'string' and dir:match('^%a+$') then dirs[#dirs+1] = dir end
+  end
+  table.sort(dirs)
+  return dirs[1]
+end
+
+function fury.chooseBlade(route, stance)
+  local flags = sym.hunter.flags
+  -- Rejoin the normal routes after a Spark or Inferno attack.
+  if stance == 'spark' then return 'flamebound' end
+  if stance == 'inferno' then return 'cleave' end
+  if route == 'hr' then return heartBlade(stance) end
+  if muscular(route) then
+    return ({
+      symmetry = 'swiftcut', ember = 'assail', blaze = 'barrage',
+      flare = 'sear', eruption = 'hypertension',
+    })[stance]
+  end
+
+  if stance == 'eruption' then
+    if route == 'bl1' or route == 'bl3' then return 'hypertension' end
+    if flags.unstoppable and route == 'bl2' then
+      return flags.overpower == false and 'bloodburn' or 'bloodsinge'
+    end
+    if flags.unstoppableready and not flags.unstoppable then return 'hypertension' end
+    return 'rupture'
+  end
+  return ({
+    symmetry = 'gutrend', flare = 'wound',
+    ember = flags.unstoppable and 'assail' or 'legspike', blaze = 'barrage',
+  })[stance]
+end
+
+local finishers = { bl1 = 'overwhelm', bl3 = 'twist', ml1 = 'overwhelm', ml2 = 'twist' }
+
+function fury.chooseRage(route, blade, target)
+  local flags = sym.hunter.flags
+  local stance = transitions[blade]
+  local rage = fury.ragePercent()
+  if not stance or rage &lt; 5 then return end
+  if route == 'hr' then return heartRage(stance, flags, rage, target) end
+  local muscle = muscular(route)
+  local crossing = stance ~= 'symmetry' and muscle ~= (stance == 'ember' or stance == 'blaze')
+  if flags.unstoppable and rage &gt;= 15 then
+    if crossing then return muscle and 'position ember' or 'position flare' end
+    return finishers[route] or (flags.overpower == false and 'overpower' or 'slice')
+  end
+  if not flags.unstoppable and flags.unstoppableready and not crossing and rage &gt;= 20 then
+    return 'unstoppable'
+  end
+  if stance == 'symmetry' then return 'strike' end
+  if stance == 'eruption' then
+    return crossing and rage &gt;= 10 and 'airleap' or 'deepstrike'
+  end
+  if stance == 'blaze' then
+    return crossing and rage &gt;= 10 and 'airflip' or 'rend'
+  end
+  -- Ember and Flare have no direct tree switch. Use a targeted attack
+  -- when crossing so the next Blade can return to Symmetry.
+  if stance == 'ember' then
+    if not crossing and not flags.resistant and rage &gt;= 10 then return 'resistant' end
+    return 'upperlash'
+  end
+  if not crossing and not flags.berserk and rage &gt;= 15 then return 'berserk' end
+  return 'flyinglash'
+end
+
+function fury.cancel()
+  pending = nil
+end
+
+function fury.endCombat()
+  fury.cancel()
+  fury.combatEnded = true
+  foe = nil
+  sym.hunter.flags.channeling = false
+  sym.hunter.flags.canrage = false
+end
+
+function fury.rageLoss(ended)
+  staleRage = (gmcp.Char.Vitals or {}).formatrg
+  if not ended then return end
+  fury.cancel()
+  local flags = sym.hunter.flags
+  flags.canrage = false
+  flags.unstoppableready = false
+  flags.unstoppable = false
+  flags.overpower = false
+  judgement.left = 0
+end
+
+function fury.onKill()
+  if pending then fury.onRemove(pending.target) end
+end
+
+function fury.onRemove(id)
+  if foe and foe.id == tostring(id) then foe = nil end
+  if pending then pending.removed[tostring(id)] = true end
+end
+
+-- Called by both the Blade delay and GMCP Target.Set, even while off balance.
+function fury.followUp()
+  local hit = pending
+  if not hit then return false end
+  if gmcp.Char.Status.class ~= 'Fury' or gmcp.Room.Info.num ~= hit.room
+      or (hit.hunting and not sym.checkmodule('Hunting')) then
+    fury.cancel()
+    return false
+  end
+  if not hit.ready then return true end
+  local target = sym.target
+  if target == '' or tostring(target) == '0' or hit.removed[tostring(target)] then target = nil end
+  local dir = target and throwDirection(hit, target)
+  if dir then
+    fury.cancel()
+    sym.hunter.send('rage throw ' .. target .. ' ' .. dir)
+    return true
+  end
+  local ability = fury.chooseRage(hit.route, hit.blade, target)
+  if not ability then fury.cancel() return true end
+  local selfOnly = ability == 'berserk' or ability == 'resistant' or ability == 'unstoppable'
+    or ability == 'overpower' or ability == 'airflip' or ability == 'airleap' or ability == 'judgement'
+    or ability:match('^position ')
+  if not selfOnly and not target then return true end
+  fury.cancel()
+  sym.hunter.send('rage ' .. ability .. (selfOnly and '' or ' ' .. target))
+  return true
+end
+
+function fury.onBlade(ability, name)
+  local hit = pending
+  ability = ability:lower()
+  if not hit or ability ~= hit.blade then
+    predictEffect(ability, name)
+    return
+  end
+  if hit.confirmed then return end
+  hit.confirmed = true
+  if name and name ~= '' and hit.target == tostring(sym.target) and not hit.removed[hit.target] then
+    fury.trackTarget().name = name
+    predictEffect(ability, name)
+  end
+  tempTimer(fury.rageDelay, function()
+    if pending ~= hit then return end
+    hit.ready = true
+    fury.followUp()
+  end)
+end
+
+function fury.attack(route, rageRoute)
+  fury.combatEnded = false
+  if not rageRoute or rageRoute == '' then rageRoute = route end
+  local flags, vitals = sym.hunter.flags, gmcp.Char.Vitals
+  if flags.channeling then
+    fury.cancel()
+    sym.hunter.send('fever')
+    if route ~= 'hunt' then send('info here') end
+    return
+  end
+  -- A second manual route selects just the upcoming Rage move.
+  if pending then
+    if route ~= 'hunt' then
+      pending.route = rageRoute
+      fury.followUp()
+    end
+    return
+  end
+  local threshold = (route == 'bl1' or route == 'bl3') and 71 or 75
+  if not flags.suffused and vitals.hp / vitals.maxhp * 100 &lt; threshold then
+    return sym.hunter.send('suffuse')
+  end
+  if route ~= 'hunt' and canmend and not flags.unstoppable then return checkSystems() end
+
+  local blade = fury.chooseBlade(route, vitals.st:lower())
+  local target = sym.target
+  if not blade or not target or target == '' or tostring(target) == '0' then return end
+  local hit = { blade = blade, route = rageRoute, target = tostring(target), removed = {},
+    room = gmcp.Room.Info.num, hunting = sym.checkmodule('Hunting') }
+  pending = hit
+  -- Backstop for rejected commands or missed expiry lines.
+  tempTimer(3, function() if pending == hit then fury.cancel() end end)
+  sym.hunter.send('blade ' .. blade .. ' ' .. target)
+end
+
+sym.hunter.class['Fury'] = function()
+  fury.attack('hunt')
 end</script>
-					<eventHandlerList />
+					<eventHandlerList></eventHandlerList>
 				</Script>
 				<Script isActive="yes" isFolder="no">
 					<name>mycelist</name>
@@ -4876,13 +5266,13 @@ unstoppable = { 'slice', 'quake', 'judgement', 'shatter', 'overwhelm', 'twist', 
 }
 function heartRend(stance)
 local currentstance = gmcp.Char.Vitals.st:lower()
-local rage = tonumber(gmcp.Char.Vitals.rg)
+local rage = sym.hunter.fury.ragePercent()
 local options = battleFlow[stance]
 
 if options then
 
-if sym.hunter.flags.unstoppable then
-  return  sym.hunter.send('rage overwhelm ' .. target)
+if sym.hunter.flags.unstoppable and rage &gt;= 15 then
+  return sym.hunter.send('rage overwhelm ' .. target)
 elseif sym.hunter.flags.unstoppableready then
   return battleFlow[stance]
 end

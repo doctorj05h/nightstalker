@@ -1069,9 +1069,34 @@ resetFormat()</script>
 			<colorTriggerBgColor>#000000</colorTriggerBgColor>
 			<regexCodeList />
 			<regexCodePropertyList />
+			<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+				<name>Fury end follow-up</name>
+				<script>sym.hunter.fury.cancel()</script>
+				<triggerType>0</triggerType>
+				<conditonLineDelta>0</conditonLineDelta>
+				<mStayOpen>0</mStayOpen>
+				<mCommand></mCommand>
+				<packageName></packageName>
+				<mFgColor>#d94800</mFgColor>
+				<mBgColor>#000000</mBgColor>
+				<mSoundFile></mSoundFile>
+				<colorTriggerFgColor>#000000</colorTriggerFgColor>
+				<colorTriggerBgColor>#000000</colorTriggerBgColor>
+				<regexCodeList>
+					<string>You have recovered your balance.</string>
+					<string>You: Rage </string>
+				</regexCodeList>
+				<regexCodePropertyList>
+					<integer>3</integer>
+					<integer>2</integer>
+				</regexCodePropertyList>
+			</Trigger>
 			<Trigger isActive="no" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 				<name>hunting balance</name>
-				<script>sym.hunter.class[gmcp.Char.Status.class](sym.target)</script>
+				<script>local class = gmcp.Char.Status.class
+if class ~= 'Fury' or not sym.hunter.fury.combatEnded then
+  sym.hunter.class[class](sym.target)
+end</script>
 				<triggerType>0</triggerType>
 				<conditonLineDelta>0</conditonLineDelta>
 				<mStayOpen>0</mStayOpen>
@@ -3640,7 +3665,8 @@ sym.hunter.flags.overpower = false</script>
 				</Trigger>
 				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="yes" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 					<name>stance reset</name>
-					<script>sym.hunter.flags.canrage = false</script>
+					<script>sym.hunter.flags.canrage = false
+sym.hunter.fury.cancel()</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>
 					<mStayOpen>0</mStayOpen>
@@ -8980,7 +9006,14 @@ end</script>
 				<regexCodePropertyList />
 				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="yes" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 					<name>rage loss</name>
-					<script></script>
+					<script>local fury = sym.hunter.fury
+if matches[1] == 'You are no longer in the throes of battle.' then
+  fury.endCombat()
+elseif matches[1] == 'Your victory rush has ended.' then
+  sym.hunter.flags.victoryrush = false
+else
+  fury.rageLoss(matches[1] == 'You are no longer raging.')
+end</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>
 					<mStayOpen>0</mStayOpen>
@@ -8993,8 +9026,14 @@ end</script>
 					<colorTriggerBgColor>#000000</colorTriggerBgColor>
 					<regexCodeList>
 						<string>You feel your rage diminishing.</string>
+						<string>You are no longer raging.</string>
+						<string>You are no longer in the throes of battle.</string>
+						<string>Your victory rush has ended.</string>
 					</regexCodeList>
 					<regexCodePropertyList>
+						<integer>3</integer>
+						<integer>3</integer>
+						<integer>3</integer>
 						<integer>3</integer>
 					</regexCodePropertyList>
 				</Trigger>
@@ -9023,8 +9062,8 @@ sym.hunter.flags.canrage = true</script>
 					</regexCodePropertyList>
 				</Trigger>
 				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
-					<name>blade attacks</name>
-					<script>send('assess')</script>
+					<name>Fury malady cures and resists</name>
+					<script>sym.hunter.fury.effectEvent(matches[2], matches[3], matches[4])</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>
 					<mStayOpen>0</mStayOpen>
@@ -9036,10 +9075,55 @@ sym.hunter.flags.canrage = true</script>
 					<colorTriggerFgColor>#000000</colorTriggerFgColor>
 					<colorTriggerBgColor>#000000</colorTriggerBgColor>
 					<regexCodeList>
-						<string>You: Blade</string>
+						<string>^(.+) (has cured some of|has cured|resists) the effects of (.+)\.$</string>
 					</regexCodeList>
 					<regexCodePropertyList>
-						<integer>2</integer>
+						<integer>1</integer>
+					</regexCodePropertyList>
+				</Trigger>
+				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+					<name>Fury Judgement</name>
+					<script>if matches[1]:find('You: Rage Judgement', 1, true) == 1 then
+  sym.hunter.fury.judgementStarted()
+else
+  sym.hunter.fury.judgementReport(matches[1])
+end</script>
+					<triggerType>0</triggerType>
+					<conditonLineDelta>0</conditonLineDelta>
+					<mStayOpen>0</mStayOpen>
+					<mCommand></mCommand>
+					<packageName></packageName>
+					<mFgColor>#ff0000</mFgColor>
+					<mBgColor>#ffff00</mBgColor>
+					<mSoundFile></mSoundFile>
+					<colorTriggerFgColor>#000000</colorTriggerFgColor>
+					<colorTriggerBgColor>#000000</colorTriggerBgColor>
+					<regexCodeList>
+						<string>^(?:You: Rage Judgement\b|Your enhanced battle instincts tell you that ).*</string>
+					</regexCodeList>
+					<regexCodePropertyList>
+						<integer>1</integer>
+					</regexCodePropertyList>
+				</Trigger>
+				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
+					<name>blade attacks</name>
+					<script>sym.hunter.fury.onBlade(matches[2], matches[3])
+send('assess')</script>
+					<triggerType>0</triggerType>
+					<conditonLineDelta>0</conditonLineDelta>
+					<mStayOpen>0</mStayOpen>
+					<mCommand></mCommand>
+					<packageName></packageName>
+					<mFgColor>#ff0000</mFgColor>
+					<mBgColor>#ffff00</mBgColor>
+					<mSoundFile></mSoundFile>
+					<colorTriggerFgColor>#000000</colorTriggerFgColor>
+					<colorTriggerBgColor>#000000</colorTriggerBgColor>
+					<regexCodeList>
+						<string>^You: Blade (\w+)(?: -&gt; (.+?)\.$)?</string>
+					</regexCodeList>
+					<regexCodePropertyList>
+						<integer>1</integer>
 					</regexCodePropertyList>
 				</Trigger>
 			</TriggerGroup>
@@ -9418,7 +9502,7 @@ end</script>
 					<script>deleteLine()
 local tblname = string.split(gmcp.Char.Status.target, " ")
 local target = tblname[1]
-local dir = table.keys(gmcp.Room.Info.exits)
+if gmcp.Char.Status.class == 'Fury' then sym.hunter.fury.assessed(matches[2], matches[3]) end
 c = "white"
 if matches[3] == "healthy" then
   cecho('\n&lt;orange&gt;Target: &lt;' .. c .. '&gt;' .. target .. ' &lt;green&gt;&lt;b&gt;' .. matches[3]:gsub(' ', ' #').. '&lt;/b&gt;&lt;white&gt; ' ..gmcp.IRE.Target.Info.hpperc)
@@ -9428,14 +9512,8 @@ elseif matches[3] == "maimed" then
   cecho('\n&lt;orange&gt;Target: &lt;' .. c .. '&gt;' .. target .. ' &lt;orange&gt;&lt;b&gt;' .. matches[3]:gsub(' ', ' #').. '&lt;/b&gt;&lt;white&gt; ' ..gmcp.IRE.Target.Info.hpperc)
 elseif matches[3] == "critically wounded" then
   cecho('\n&lt;orange&gt;Target: &lt;' .. c .. '&gt;' .. target .. ' &lt;red&gt;&lt;b&gt;' .. matches[3]:gsub(' ', ' ').. '&lt;/b&gt;&lt;white&gt; ' ..gmcp.IRE.Target.Info.hpperc)
-    if gmcp.Char.Status.class == 'Fury' and sym.hunter.flags.unstoppable and not sym.checkmodule('Hunting') and dir[1] then
-    send('rage throw '.. target .. ' ' .. dir[1])
-    end
 else
   cecho('\n&lt;orange&gt;Target: &lt;' .. c .. '&gt;' .. target .. ' &lt;white&gt;&lt;b&gt;' .. matches[3]:gsub(' ', ' #').. '&lt;/b&gt; ' ..gmcp.IRE.Target.Info.hpperc)
-    if gmcp.Char.Status.class == 'Fury' and sym.hunter.flags.unstoppable and not sym.checkmodule('Hunting') and dir[1] then
-    send('rage throw '.. target .. ' ' .. dir[1])
-    end
 end
 </script>
 					<triggerType>0</triggerType>
@@ -9730,6 +9808,7 @@ possibleStacks = possibleStacks or 0
 -- compare without spaces on both sides so multi-word mob names match too
 local function squash(s) return (tostring(s or ""):lower():gsub("%s", "")) end
 local isTarget = target and squash(target) ~= "" and squash(matches[4]):find(squash(target), 1, true)
+if gmcp.Char.Status.class == 'Fury' then sym.hunter.fury.damage(matches[3], matches[2], matches[4]) end
 sym.hunter.flags.subsysdealt = tonumber(matches[2])
 sym.hunter.flags.lastsubsys = matches[3]
 cecho("\n&lt;white&gt; &lt;dark_orchid&gt;Subsys&lt;white&gt;: &lt;pink&gt;&lt;b&gt;"..matches[2].. "&lt;/b&gt; &lt;white&gt;" ..matches[3])

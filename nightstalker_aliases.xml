@@ -1747,383 +1747,59 @@ end</script>
 				<regex></regex>
 				<Alias isActive="yes" isFolder="no">
 					<name>bleed1</name>
-					<script>  local target = sym.target
-local stance = gmcp.Char.Vitals.st:lower()
-local rage = tonumber(gmcp.Char.Vitals.rg)
-if not sym.hunter.flags.channeling then
-  if not sym.hunter.flags.suffused and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 71 then
-    sym.hunter.send("suffuse")
-  elseif canmend and not sym.hunter.flags.unstoppable then
-    checkSystems()
-  else if sym.hunter.flags.unstoppable then
-      local to_combo =
-        {
-          ['symmetry'] = 'combo gutrend overwhelm',
-          ['flare'] = 'combo wound overwhelm',
-          ['eruption'] = 'combo hypertension overwhelm',
-          ['ember'] = 'combo assail position flare',
-          ['blaze'] = 'combo barrage position flare',
-        }
-      sym.hunter.send(to_combo[stance] .. ' ' .. target)
-    else if sym.hunter.flags.unstoppableready then
-        local to_combo =
-          {
-            ['symmetry'] = 'combo gutrend unstoppable',
-            ['flare'] = 'combo wound unstoppable',
-            ['eruption'] = 'combo hypertension unstoppable',
-          }
-        sym.hunter.send(to_combo[stance] .. ' ' .. target)
-      else if not sym.hunter.flags.berserk and rage &gt;= 5 then
-          local to_combo =
-            {
-              ['symmetry'] = 'combo gutrend berserk',
-              ['flare'] = 'combo wound deepstrike',
-              ['eruption'] = 'combo hypertension berserk',
-            }
-          sym.hunter.send(to_combo[stance] .. ' ' .. target)
-        else
-          local to_combo =
-            {
-              ['symmetry'] = 'combo gutrend flyinglash',
-              ['flare'] = 'combo wound deepstrike',
-              ['eruption'] = 'combo hypertension flyinglash',
-              ['ember'] = 'combo legspike rend',
-              ['blaze'] = 'combo barrage airflip',
-            }
-          sym.hunter.send(to_combo[stance] .. ' ' .. target)
-        end
-      end
-    end
-  end
-else
-  sym.hunter.send("fever")
-  send('info here')
-end</script>
+					<script>sym.hunter.fury.attack('bl1', matches[2])</script>
 					<command></command>
 					<packageName></packageName>
-					<regex>^bl1</regex>
+					<regex>^bl1(?: (bl[123]|ml[12]|hr|hunt))?$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
 					<name>bleed3</name>
-					<script>  local target = sym.target
-local stance = gmcp.Char.Vitals.st:lower()
-local rage = tonumber(gmcp.Char.Vitals.rg)
-if not sym.hunter.flags.channeling then
-  if not sym.hunter.flags.suffused and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 71 then
-    sym.hunter.send("suffuse")
-  elseif canmend and not sym.hunter.flags.unstoppable then
-    checkSystems()
-  else if sym.hunter.flags.unstoppable then
-      local to_combo =
-        {
-          ['symmetry'] = 'combo gutrend twist',
-          ['flare'] = 'combo wound twist',
-          ['eruption'] = 'combo hypertension twist',
-          ['ember'] = 'combo assail position flare',
-          ['blaze'] = 'combo barrage position flare',
-        }
-      sym.hunter.send(to_combo[stance] .. ' ' .. target)
-    else if sym.hunter.flags.unstoppableready then
-        local to_combo =
-          {
-            ['symmetry'] = 'combo gutrend unstoppable',
-            ['flare'] = 'combo wound unstoppable',
-            ['eruption'] = 'combo hypertension unstoppable',
-          }
-        sym.hunter.send(to_combo[stance] .. ' ' .. target)
-      else if not sym.hunter.flags.berserk and rage &gt;= 5 then
-          local to_combo =
-            {
-              ['symmetry'] = 'combo gutrend berserk',
-              ['flare'] = 'combo wound deepstrike',
-              ['eruption'] = 'combo hypertension berserk',
-            }
-          sym.hunter.send(to_combo[stance] .. ' ' .. target)
-        else
-          local to_combo =
-            {
-              ['symmetry'] = 'combo gutrend flyinglash',
-              ['flare'] = 'combo wound deepstrike',
-              ['eruption'] = 'combo hypertension flyinglash',
-              ['ember'] = 'combo legspike rend',
-              ['blaze'] = 'combo barrage airflip',
-            }
-          sym.hunter.send(to_combo[stance] .. ' ' .. target)
-        end
-      end
-    end
-  end
-else
-  sym.hunter.send("fever")
-  send('info here')
-end</script>
+					<script>sym.hunter.fury.attack('bl3', matches[2])</script>
 					<command></command>
 					<packageName></packageName>
-					<regex>^bl3</regex>
+					<regex>^bl3(?: (bl[123]|ml[12]|hr|hunt))?$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
 					<name>bleed2damage</name>
-					<script>local target = sym.target
-local stance = gmcp.Char.Vitals.st:lower()
-local rage = tonumber(gmcp.Char.Vitals.rg)
-if not sym.hunter.flags.channeling then
-  if
-    not sym.hunter.flags.suffused and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75
-  then
-    sym.hunter.send("suffuse")
-  elseif sym.hunter.flags.unstoppable == true and sym.hunter.flags.overpower == false then
-    local to_combo =
-      {
-        ['symmetry'] = 'combo gutrend overpower',
-        ['flare'] = 'combo wound overpower',
-        ['eruption'] = 'combo bloodburn overpower',
-        ['ember'] = 'combo assail position flare',
-        ['blaze'] = 'combo barrage position flare',
-      }
-    sym.hunter.send(to_combo[stance] .. ' ' .. target)
-  else
-    if sym.hunter.flags.unstoppable == true then
-      local to_combo =
-        {
-          ['symmetry'] = 'combo gutrend slice',
-          ['flare'] = 'combo wound slice',
-          ['eruption'] = 'combo bloodsinge slice',
-        }
-      sym.hunter.send(to_combo[stance] .. ' ' .. target)
-    elseif canmend then
-      checkSystems()
-    else
-      if sym.hunter.flags.unstoppableready == true then
-        local to_combo =
-          {
-            ['symmetry'] = 'combo gutrend unstoppable',
-            ['flare'] = 'combo wound unstoppable',
-            ['eruption'] = 'combo hypertension unstoppable',
-          }
-        sym.hunter.send(to_combo[stance] .. ' ' .. target)
-      else
-        if not sym.hunter.flags.berserk and rage &gt;= 5 then
-          local to_combo =
-            {
-              ['symmetry'] = 'combo gutrend berserk',
-              ['flare'] = 'combo wound deepstrike',
-              ['eruption'] = 'combo rupture berserk',
-            }
-          sym.hunter.send(to_combo[stance] .. ' ' .. target)
-        else
-          local to_combo =
-            {
-              ['symmetry'] = 'combo gutrend flyinglash',
-              ['flare'] = 'combo wound deepstrike',
-              ['eruption'] = 'combo rupture flyinglash',
-              ['ember'] = 'combo legspike rend',
-              ['blaze'] = 'combo barrage airflip',
-            }
-          sym.hunter.send(to_combo[stance] .. ' ' .. target)
-        end
-      end
-    end
-  end
-else
-  sym.hunter.send("fever")
-  send('info here')
-end</script>
+					<script>sym.hunter.fury.attack('bl2', matches[2])</script>
 					<command></command>
 					<packageName></packageName>
-					<regex>^bl2</regex>
+					<regex>^bl2(?: (bl[123]|ml[12]|hr|hunt))?$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
 					<name>musc1</name>
-					<script>local target = sym.target
-local stance = gmcp.Char.Vitals.st:lower()
-local rage = tonumber(gmcp.Char.Vitals.rg)
-if not sym.hunter.flags.channeling then
-  if
-    not sym.hunter.flags.suffused and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75
-  then
-    sym.hunter.send("suffuse")
-  elseif canmend and not sym.hunter.flags.unstoppable then
-    checkSystems()
-  else
-    if sym.hunter.flags.unstoppable then
-      local to_combo =
-        {
-          ['symmetry'] = 'combo swiftcut overwhelm',
-          ['ember'] = 'combo assail overwhelm',
-          ['blaze'] = 'combo barrage overwhelm',
-          ['flare'] = 'combo sear position ember',
-          ['eruption'] = 'combo hypertension position ember',
-        }
-      sym.hunter.send(to_combo[stance] .. ' ' .. target)
-    else
-      if sym.hunter.flags.unstoppableready then
-        local to_combo =
-          {
-            ['symmetry'] = 'combo swiftcut unstoppable',
-            ['ember'] = 'combo assail unstoppable',
-            ['blaze'] = 'combo barrage unstoppable',
-            ['flare'] = 'combo sear deepstrike',
-            ['eruption'] = 'combo hypertension airleap',
-          }
-        sym.hunter.send(to_combo[stance] .. ' ' .. target)
-      else
-        if not sym.hunter.flags.resistant then
-          local to_combo =
-            {
-              ['symmetry'] = 'combo swiftcut resistant',
-              ['ember'] = 'combo assail rend',
-              ['blaze'] = 'combo barrage resistant',
-              ['flare'] = 'combo sear deepstrike',
-              ['eruption'] = 'combo hypertension airleap',
-            }
-          sym.hunter.send(to_combo[stance] .. ' ' .. target)
-        else
-          local to_combo =
-            {
-              ['symmetry'] = 'combo swiftcut upperlash',
-              ['ember'] = 'combo assail rend',
-              ['blaze'] = 'combo barrage upperlash',
-              ['flare'] = 'combo sear deepstrike',
-              ['eruption'] = 'combo hypertension airleap',
-            }
-          sym.hunter.send(to_combo[stance] .. ' ' .. target)
-        end
-      end
-    end
-  end
-else
-  sym.hunter.send("fever")
-  send('info here')
-end</script>
+					<script>sym.hunter.fury.attack('ml1', matches[2])</script>
 					<command></command>
 					<packageName></packageName>
-					<regex>^ml1$</regex>
+					<regex>^ml1(?: (bl[123]|ml[12]|hr|hunt))?$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
 					<name>musc2</name>
-					<script>local target = sym.target
-local stance = gmcp.Char.Vitals.st:lower()
-local rage = tonumber(gmcp.Char.Vitals.rg)
-if not sym.hunter.flags.channeling then
-  if
-    not sym.hunter.flags.suffused and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75
-  then
-    sym.hunter.send("suffuse")
-  elseif canmend and not sym.hunter.flags.unstoppable then
-    checkSystems()
-  else
-    if sym.hunter.flags.unstoppable then
-      local to_combo =
-        {
-          ['symmetry'] = 'combo swiftcut twist',
-          ['ember'] = 'combo assail twist',
-          ['blaze'] = 'combo barrage twist',
-          ['flare'] = 'combo sear position ember',
-          ['eruption'] = 'combo hypertension position ember',
-        }
-      sym.hunter.send(to_combo[stance] .. ' ' .. target)
-    else
-      if sym.hunter.flags.unstoppableready then
-        local to_combo =
-          {
-            ['symmetry'] = 'combo swiftcut unstoppable',
-            ['ember'] = 'combo assail unstoppable',
-            ['blaze'] = 'combo barrage unstoppable',
-          }
-        sym.hunter.send(to_combo[stance] .. ' ' .. target)
-      else
-        if not sym.hunter.flags.resistant then
-          local to_combo =
-            {
-              ['symmetry'] = 'combo swiftcut resistant',
-              ['ember'] = 'combo assail rend',
-              ['blaze'] = 'combo barrage resistant',
-            }
-          sym.hunter.send(to_combo[stance] .. ' ' .. target)
-        else
-          local to_combo =
-            {
-              ['symmetry'] = 'combo swiftcut upperlash',
-              ['ember'] = 'combo assail rend',
-              ['blaze'] = 'combo barrage upperlash',
-              ['flare'] = 'combo sear deepstrike',
-              ['eruption'] = 'combo hypertension airleap',
-            }
-          sym.hunter.send(to_combo[stance] .. ' ' .. target)
-        end
-      end
-    end
-  end
-else
-  sym.hunter.send("fever")
-  send('info here')
-end</script>
+					<script>sym.hunter.fury.attack('ml2', matches[2])</script>
 					<command></command>
 					<packageName></packageName>
-					<regex>^ml2$</regex>
+					<regex>^ml2(?: (bl[123]|ml[12]|hr|hunt))?$</regex>
+				</Alias>
+				<Alias isActive="yes" isFolder="no">
+					<name>Heartrend Judgement</name>
+					<script>sym.hunter.fury.setJudgement(matches[2])</script>
+					<command></command>
+					<packageName></packageName>
+					<regex>^hr judge (on|off)$</regex>
+				</Alias>
+				<Alias isActive="yes" isFolder="no">
+					<name>Heartrend status</name>
+					<script>sym.hunter.fury.status(tonumber(matches[2]), tonumber(matches[3]), tonumber(matches[4]), tonumber(matches[5]))</script>
+					<command></command>
+					<packageName></packageName>
+					<regex>^hr (?:status|set (\d+) (\d+)(?: (100|\d{1,2}(?:\.\d{1,2})?) (100|\d{1,2}(?:\.\d{1,2})?))?)$</regex>
 				</Alias>
 				<Alias isActive="yes" isFolder="no">
 					<name>heartrend</name>
-					<script>local target = sym.target
-local stance = gmcp.Char.Vitals.st:lower()
-local rage = tonumber(gmcp.Char.Vitals.rg)
-if not sym.hunter.flags.channeling then
-  if
-    not sym.hunter.flags.suffused and ((gmcp.Char.Vitals.hp / gmcp.Char.Vitals.maxhp) * 100) &lt; 75
-  then
-    sym.hunter.send("suffuse")
-  elseif canmend and not sym.hunter.flags.unstoppable then
-    checkSystems()
-  else
-    if sym.hunter.flags.unstoppable then
-      local to_combo =
-        {
-          ['symmetry'] = 'combo swiftcut overwhelm',
-          ['ember'] = 'combo assail overwhelm',
-          ['blaze'] = 'combo heartrend overwhelm',
-          ['flare'] = 'combo sear position ember',
-          ['eruption'] = 'combo hypertension position ember',
-        }
-      sym.hunter.send(to_combo[stance] .. ' ' .. target)
-    else
-      if sym.hunter.flags.unstoppableready then
-        local to_combo =
-          {
-            ['symmetry'] = 'combo swiftcut unstoppable',
-            ['ember'] = 'combo assail unstoppable',
-            ['blaze'] = 'combo heartrend unstoppable',
-          }
-        sym.hunter.send(to_combo[stance] .. ' ' .. target)
-      else
-        if not sym.hunter.flags.resistant then
-          local to_combo =
-            {
-              ['symmetry'] = 'combo swiftcut resistant',
-              ['ember'] = 'combo assail rend',
-              ['blaze'] = 'combo heartrend resistant',
-            }
-          sym.hunter.send(to_combo[stance] .. ' ' .. target)
-        else
-          local to_combo =
-            {
-              ['symmetry'] = 'combo swiftcut upperlash',
-              ['ember'] = 'combo assail rend',
-              ['blaze'] = 'combo heartrend upperlash',
-              ['flare'] = 'combo sear deepstrike',
-              ['eruption'] = 'combo hypertension airleap',
-            }
-          sym.hunter.send(to_combo[stance] .. ' ' .. target)
-        end
-      end
-    end
-  end
-else
-  sym.hunter.send("fever")
-  send('info here')
-end</script>
+					<script>sym.hunter.fury.attack('hr', matches[2])</script>
 					<command></command>
 					<packageName></packageName>
-					<regex>^hr$</regex>
+					<regex>^hr(?: (bl[123]|ml[12]|hr|hunt))?$</regex>
 				</Alias>
 			</AliasGroup>
 			<AliasGroup isActive="no" isFolder="yes">
