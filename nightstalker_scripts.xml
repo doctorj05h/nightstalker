@@ -1938,7 +1938,8 @@ function sym.ui.update_mindsim()
   elseif class == 'Scoundrel' then
     sym.ui.bullets:setValue(tonumber(gmcp.Char.Vitals.bl), tonumber(gmcp.Char.Vitals.maxbl or 8), 'Bullets: ' .. gmcp.Char.Vitals.formatbl)
   elseif class == 'Fury' then
-    sym.ui.rage:setValue(tonumber(gmcp.Char.Vitals.rg), 1000, 'Rage: ' .. gmcp.Char.Vitals.formatrg)
+    local percent = sym.hunter.fury.ragePercent()
+    sym.ui.rage:setValue(percent, 100, string.format('Rage: %.2f%%', percent))
   -- these gauges only exist if you logged in as a Mycelist
   elseif class == 'Mycelist' and sym.ui.spores then
     local vitals = gmcp.Char.Vitals
@@ -2796,6 +2797,7 @@ function sym.ui.gmcpiretargetset()
   sym.target = gmcp.IRE.Target.Set
   sym.ui.update_room()
   if sym.hunter.fury then
+    sym.hunter.fury.combatEnded = false
     sym.hunter.fury.trackTarget()
     if sym.hunter.fury.followUp() then return end
   end
@@ -3763,6 +3765,7 @@ end</script>
 				<packageName></packageName>
 				<script>sym.hunter.system = {
   start = function()
+    sym.hunter.fury.combatEnded = false
     enableTrigger('hunting balance')
 
     sym.setmodule('Hunting', true)
@@ -4062,6 +4065,24 @@ end</script>
 					<script>local fury = { rageDelay = 0.5 }
 sym.hunter.fury = fury
 
+-- Costs are percentages. Never infer the scale of the raw rg field.
+local staleRage
+function fury.ragePercent()
+  local value = (gmcp.Char.Vitals or {}).formatrg
+  if type(value) ~= 'string' or value == staleRage then return 0 end
+  local number = value:match('^%s*(%d+%.?%d*)%%%s*$')
+  local percent = tonumber(number)
+  if not percent or percent &gt; 100 then return 0 end
+  return percent
+end
+
+-- Decay text can arrive before the prompt. Wait for the server's value
+-- instead of subtracting a fixed amount or spending the previous reading.
+function fury.onVitals()
+  staleRage = nil
+end
+sym.registerevent('fury vitals', 'gmcp.Char.Vitals', 'sym.hunter.fury.onVitals')
+
 -- The blade determines which Rage abilities are available during the transition.
 local transitions = {
   gutrend = 'flare', rupture = 'flare', hypertension = 'flare',
@@ -4301,7 +4322,7 @@ end
 local function throwDirection(hit, target)
   if hit.hunting or sym.checkmodule('Hunting') or hit.target ~= tostring(target) then return end
   if not hit.hp or hit.hp &lt;= 0 or hit.hp &gt;= 30 then return end
-  if not sym.hunter.flags.unstoppable or (tonumber(gmcp.Char.Vitals.rg) or 0) &lt; 15 then return end
+  if not sym.hunter.flags.unstoppable or fury.ragePercent() &lt; 15 then return end
   local exits = gmcp.Room.Info.exits or {}
   local dirs = {}
   for dir, destination in pairs(exits) do
@@ -4343,7 +4364,7 @@ local finishers = { bl1 = 'overwhelm', bl3 = 'twist', ml1 = 'overwhelm', ml2 = '
 function fury.chooseRage(route, blade, target)
   local flags = sym.hunter.flags
   local stance = transitions[blade]
-  local rage = tonumber(gmcp.Char.Vitals.rg) or 0
+  local rage = fury.ragePercent()
   if not stance or rage &lt; 5 then return end
   if route == 'hr' then return heartRage(stance, flags, rage, target) end
   local muscle = muscular(route)
@@ -4374,6 +4395,26 @@ end
 
 function fury.cancel()
   pending = nil
+end
+
+function fury.endCombat()
+  fury.cancel()
+  fury.combatEnded = true
+  foe = nil
+  sym.hunter.flags.channeling = false
+  sym.hunter.flags.canrage = false
+end
+
+function fury.rageLoss(ended)
+  staleRage = (gmcp.Char.Vitals or {}).formatrg
+  if not ended then return end
+  fury.cancel()
+  local flags = sym.hunter.flags
+  flags.canrage = false
+  flags.unstoppableready = false
+  flags.unstoppable = false
+  flags.overpower = false
+  judgement.left = 0
 end
 
 function fury.onKill()
@@ -4435,6 +4476,7 @@ function fury.onBlade(ability, name)
 end
 
 function fury.attack(route, rageRoute)
+  fury.combatEnded = false
   if not rageRoute or rageRoute == '' then rageRoute = route end
   local flags, vitals = sym.hunter.flags, gmcp.Char.Vitals
   if flags.channeling then
@@ -5224,13 +5266,13 @@ unstoppable = { 'slice', 'quake', 'judgement', 'shatter', 'overwhelm', 'twist', 
 }
 function heartRend(stance)
 local currentstance = gmcp.Char.Vitals.st:lower()
-local rage = tonumber(gmcp.Char.Vitals.rg)
+local rage = sym.hunter.fury.ragePercent()
 local options = battleFlow[stance]
 
 if options then
 
-if sym.hunter.flags.unstoppable then
-  return  sym.hunter.send('rage overwhelm ' .. target)
+if sym.hunter.flags.unstoppable and rage &gt;= 15 then
+  return sym.hunter.send('rage overwhelm ' .. target)
 elseif sym.hunter.flags.unstoppableready then
   return battleFlow[stance]
 end

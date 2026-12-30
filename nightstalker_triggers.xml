@@ -1093,7 +1093,10 @@ resetFormat()</script>
 			</Trigger>
 			<Trigger isActive="no" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="no" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 				<name>hunting balance</name>
-				<script>sym.hunter.class[gmcp.Char.Status.class](sym.target)</script>
+				<script>local class = gmcp.Char.Status.class
+if class ~= 'Fury' or not sym.hunter.fury.combatEnded then
+  sym.hunter.class[class](sym.target)
+end</script>
 				<triggerType>0</triggerType>
 				<conditonLineDelta>0</conditonLineDelta>
 				<mStayOpen>0</mStayOpen>
@@ -9003,7 +9006,14 @@ end</script>
 				<regexCodePropertyList />
 				<Trigger isActive="yes" isFolder="no" isTempTrigger="no" isMultiline="no" isPerlSlashGOption="no" isColorizerTrigger="yes" isFilterTrigger="no" isSoundTrigger="no" isColorTrigger="no" isColorTriggerFg="no" isColorTriggerBg="no">
 					<name>rage loss</name>
-					<script></script>
+					<script>local fury = sym.hunter.fury
+if matches[1] == 'You are no longer in the throes of battle.' then
+  fury.endCombat()
+elseif matches[1] == 'Your victory rush has ended.' then
+  sym.hunter.flags.victoryrush = false
+else
+  fury.rageLoss(matches[1] == 'You are no longer raging.')
+end</script>
 					<triggerType>0</triggerType>
 					<conditonLineDelta>0</conditonLineDelta>
 					<mStayOpen>0</mStayOpen>
@@ -9016,8 +9026,14 @@ end</script>
 					<colorTriggerBgColor>#000000</colorTriggerBgColor>
 					<regexCodeList>
 						<string>You feel your rage diminishing.</string>
+						<string>You are no longer raging.</string>
+						<string>You are no longer in the throes of battle.</string>
+						<string>Your victory rush has ended.</string>
 					</regexCodeList>
 					<regexCodePropertyList>
+						<integer>3</integer>
+						<integer>3</integer>
+						<integer>3</integer>
 						<integer>3</integer>
 					</regexCodePropertyList>
 				</Trigger>
